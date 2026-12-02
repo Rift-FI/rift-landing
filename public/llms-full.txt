@@ -2561,12 +2561,57 @@ The dashboard calls the same endpoints with your signed-in session.
 
 ### Fees
 
-Rift charges **0.99%** on each collection and each payout, unless your agreement says otherwise. Your rate is on every account as `feeBps` (99 = 0.99%). The fee is shown in every response before and after the money moves:
+Two things are charged on every collection and every payout, and **both are charged to you**:
+
+1. **Rift's fee** — **0.99%**, unless your agreement says otherwise. Your rate is on every account as `feeBps` (99 = 0.99%).
+2. **The mobile-money or bank fee** for that corridor. Rift pays the rail and passes this through at cost.
+
+The `preview` endpoints itemise the two as `feeBreakdown: { rift, network }`, and `fee` is their sum. Quote `fee`, not `feeBreakdown.rift`, when you show a customer what a transfer costs.
 
 - **Collection:** the payer pays `amount`. Your account receives `net` = `amount − fee`.
 - **Payout:** the recipient gets exactly `amount`. Your account pays `total` = `amount + fee`.
 
+#### Collections
+
+All-in, as a percentage of the amount collected:
+
+| Currency | Rift | Rail | **Total** |
+|---|---|---|---|
+| KES | 0.99% | 1.10% | **2.09%** |
+| GHS | 0.99% | 1.60% | **2.59%** |
+| TZS | 0.99% | 2.10% | **3.09%** |
+| UGX | 0.99% | 2.50% | **3.49%** |
+| MWK | 0.99% | 3.00% | **3.99%** |
+
+#### Payouts
+
+0.99% plus the rail's payout fee, which is charged differently by corridor:
+
+| Currency | Rail fee on a payout |
+|---|---|
+| KES | A fixed amount per payment, stepped by size (about KES 25 on KES 10,000 to mobile; higher to a bank) |
+| UGX | A fixed amount per payment, stepped by size (UGX 300 up to 10,000; UGX 800 up to 150,000) |
+| TZS | 1.10% |
+| GHS | 1.10%, capped at GHS 15 |
+| MWK | 3.00% |
+
+Because the KES and UGX rail fee is a flat amount per payment, the all-in percentage falls as the payment grows. Always read `fee` from a preview rather than assuming a rate.
+
 Use the `preview` endpoints to show the fee (and the recipient's registered name) before you confirm. They don't move any money.
+
+```bash
+curl -X POST https://api.riftfi.com/v1/accounts/$ACCOUNT_ID/collections/preview   -H "x-api-key: $RIFT_API_KEY"   -H "Content-Type: application/json"   -d '{"amount":10000}'
+```
+
+```json
+{
+  "currency": "KES",
+  "amount": "10000.00",
+  "fee": "209.00",
+  "feeBreakdown": { "rift": "99.00", "network": "110.00" },
+  "net": "9791.00"
+}
+```
 
 ### Open an account
 
@@ -2612,8 +2657,8 @@ curl -X POST https://api.riftfi.com/v1/accounts/$ACCOUNT_ID/collections \
   "status": "pending",
   "currency": "TZS",
   "amount": "100000.00",
-  "fee": "990.00",
-  "net": "99010.00",
+  "fee": "3090.00",
+  "net": "96910.00",
   "rail": "mobile",
   "counterparty": { "phone": "*********678", "network": "Vodacom", "accountName": null, "bank": null, "bankCode": null, "accountNumber": null, "till": null, "paybill": null },
   "reference": "order-123",
@@ -2639,7 +2684,7 @@ curl -X POST https://api.riftfi.com/v1/accounts/$ACCOUNT_ID/disbursements \
   -d '{"amount":50000,"type":"mobile","phone":"+255712345678","network":"Vodacom","reference":"inv-881"}'
 ```
 
-The response is the transaction with `status: "held"`, `fee` and `total`. Recipient fields by `type`:
+The response is the transaction with `status: "held"`, `fee` and `total` (here TZS 50,000 to mobile money: `fee` 1,045.00 = 495.00 Rift + 550.00 rail, `total` 51,045.00). Recipient fields go at the **top level** of the body, by `type`:
 
 | `type` | Fields | Currencies |
 |---|---|---|
@@ -2709,7 +2754,7 @@ const account = await (await fetch(`${RIFT}/v1/accounts`, {
 const preview = await (await fetch(`${RIFT}/v1/accounts/${account.id}/disbursements/preview`, {
   method: "POST", headers,
   body: JSON.stringify({ amount: 50000, type: "mobile", phone: "+255712345678", network: "Vodacom" }),
-})).json(); // { amount, fee, total, available, enoughBalance, recipientName }
+})).json(); // { currency, amount, fee, feeBreakdown: { rift, network }, total, available, enoughBalance, recipientName }
 
 // Pay out. Keep the key: retry with the same one if the request times out.
 const key = crypto.randomUUID();
@@ -3025,6 +3070,12 @@ const quote = await rift.bridge.getQuote({                      // POST /v1/brid
   sourceChain: "BASE", destinationChain: "POLYGON", token: "USDC", amount: "25",
 });
 ```
+
+`GET /v1/bridge/routes` is public. `POST /v1/bridge/quotes` is **not**: it prices against the
+customer's own Safe, so it needs their access token, and it answers `404` with
+`User wallet not found.` for a customer who has not registered a passkey yet. Quote
+before you preview — the route list tells you a corridor exists, the quote tells you what
+the customer will receive after the Across fee and the paymaster.
 
 **From a server** (approval request):
 
@@ -4100,7 +4151,7 @@ The API in three parts, by who is integrating. PUBLIC: catalogue and pricing, no
 ### Bridge
 
 - GET /v1/bridge/routes [none] (per-project) List supported bridge routes and tokens.
-- POST /v1/bridge/quotes [none] (per-project) Get a crosschain bridge quote with platform-fee + balance check. | body: {"sourceChain":"string","destinationChain":"string","token":"string","amount":"string","recipient":"string"}
+- POST /v1/bridge/quotes [customer token] (per-project) Get a crosschain bridge quote with platform-fee + balance check. | body: {"sourceChain":"string","destinationChain":"string","token":"string","amount":"string","recipient":"string"}
 - POST /v1/bridge/transfers [customer token] (per-project) Execute a crosschain bridge transfer via Rift's bridge. | body: {"sourceChain":"string","destinationChain":"string","token":"string","amount":"string","recipient":"string"}
 - POST /v1/bridge/transfers/preview [customer token] (per-project) Phase 1 of a v3 cross-chain bridge — builds the bridge calls and returns hash + ticket. | body: {"sourceChain":"BASE","destChain":"ARBITRUM","token":"USDC","amount":"string","recipient":"string"}
 
@@ -4129,9 +4180,9 @@ The API in three parts, by who is integrating. PUBLIC: catalogue and pricing, no
 
 ### Invoices
 
-- POST /v1/invoices/{id}/payments [project key] (per-project) Mark an invoice as paid via an on-chain transaction. | params: id*(path) | body: {"transactionHash":"string","chain":"string"}
+- POST /v1/invoices/{id}/payments [none] (per-project) Mark an invoice as paid via an on-chain transaction. | params: id*(path) | body: {"transactionHash":"string","chain":"string","token":"string"}
 - GET /v1/invoices [customer token + project key] (per-project) List invoices. | params: status(query), sortBy(query), sortOrder(query), startDate(query), endDate(query), page(query), limit(query)
-- POST /v1/invoices [customer token + project key] (per-project) Create a new invoice. | body: {"chain":"string","token":"string","amount":1}
+- POST /v1/invoices [customer token + project key] (per-project) Create a new invoice. | body: {"description":"string","chain":"string","token":"string","amount":1}
 - POST /v1/invoices/{id}/notifications [project key] (per-project) Deliver an invoice link via email or SMS to a recipient. | params: id*(path) | body: {"paymentLink":"string","message":"string","recipientEmail":"string","recipientPhone":"string"}
 - GET /v1/invoices/{id}/redirect [none] (per-project) Public redirect to the invoice URL (used by short-link surfaces). | params: id*(path)
 
@@ -4139,10 +4190,10 @@ The API in three parts, by who is integrating. PUBLIC: catalogue and pricing, no
 
 - POST /v1/kyc/status [none] (per-project) Look up a user's KYC verification status by identifier. | body: {"identifier":"string"}
 - POST /v1/kyc/poll-and-notify [none] (per-project) Poll a KYC job to completion and dispatch a one-time code on success. | body: {"identifier":"string","timeout":1}
-- POST /v1/kyc/sessions [none] (per-project) Create a KYC verification session (the provider or the provider depending on country). | body: {"country_code":"string","identifier":"string"}
+- POST /v1/kyc/sessions [none] (per-project) Create a KYC verification session (the provider or the provider depending on country). | body: {"country_code":"KE","identifier":"string"}
 - GET /v1/kyc/status [customer token] (per-project) Check the authenticated user's KYC verification status.
 - GET /v1/kyc/jobs/{jobId} [customer token] (per-project) Poll a KYC submission job to completion. | params: jobId*(path)
-- POST /v1/kyc/sessions [none] (per-project) Create a KYC verification session (the provider or the provider depending on country). | body: {"country_code":"string","identifier":"string"}
+- POST /v1/kyc/sessions [none] (per-project) Create a KYC verification session (the provider or the provider depending on country). | body: {"country_code":"KE","identifier":"string"}
 - GET /v1/kyc/status [customer token] (per-project) Check the authenticated user's KYC verification status.
 - POST /v1/kyc/submissions [customer token] (per-project) Submit KYC images (from frontend or via server-to-server). | body: {"images":{},"partner_params":{},"country_code":"string"}
 - GET /v1/kyc/jobs/{jobId} [customer token] (per-project) Poll a KYC submission job to completion. | params: jobId*(path)
@@ -4217,7 +4268,7 @@ The API in three parts, by who is integrating. PUBLIC: catalogue and pricing, no
 - GET /v1/platform/customers [platform key (psk_)] (per-project) List customers | params: search(query), kyc(query), cursor(query), limit(query)
 - GET /v1/platform/customers/{id} [platform key (psk_)] (per-project) Customer detail | params: id*(path)
 - GET /v1/platform/customers/{id}/ledger [platform key (psk_)] (per-project) Customer ledger | params: id*(path), from(query), to(query), type(query), cursor(query), limit(query)
-- GET /v1/platform/customers/{id}/statement [platform key (psk_)] (per-project) Customer statement file | params: id*(path), from(query), to(query), format(query)
+- GET /v1/platform/customers/{id}/statement [platform key (psk_)] (per-project) Customer statement file | params: id*(path), from*(query), to*(query), format(query)
 - GET /v1/platform/customers/{id}/consents [platform key (psk_)] (per-project) List consents | params: id*(path)
 - POST /v1/platform/customers/{id}/consents [platform key (psk_)] (per-project) Record a consent | params: id*(path) | body: {"purpose":"credit_scoring","grantedAt":"2026-01-01T00:00:00Z","evidence":"string"}
 - DELETE /v1/platform/customers/{id}/consents/{consentId} [platform key (psk_)] (per-project) Revoke a consent | params: id*(path), consentId*(path)
@@ -4248,7 +4299,7 @@ The API in three parts, by who is integrating. PUBLIC: catalogue and pricing, no
 
 - GET /v1/projects/{id}/billing/subscription [customer token] (per-project) Get the current billing subscription and usage. | params: id*(path)
 - GET /v1/projects/{id}/billing/payments [customer token] (per-project) List the project's billing payment history. | params: id*(path)
-- POST /v1/projects/{id}/billing/payments [customer token] (per-project) Submit an on-chain payment to upgrade or renew a plan. | params: id*(path) | body: {"tier":"string","chain":"string","txHash":"string"}
+- POST /v1/projects/{id}/billing/payments [customer token] (per-project) Submit an on-chain payment to upgrade or renew a plan. | params: id*(path) | body: {"tier":"string","chain":"base","txHash":"string","payerAddress":"string","payerSignature":"string"}
 
 ### Rails
 
@@ -4273,9 +4324,9 @@ The API in three parts, by who is integrating. PUBLIC: catalogue and pricing, no
 - GET /v1/identifier-recovery/options/{externalId} [project key] (per-project) Get masked recovery options for an externalId. | params: externalId*(path)
 - GET /v1/identifier-recovery/options [project key] (per-project) Get masked recovery options by primary identifier. | params: identifier*(query), identifierType*(query)
 - GET /v1/identifier-recovery/tokens/{token} [project key] (per-project) Validate a recovery token. | params: token*(path)
-- POST /v1/identifier-recovery/password-reset [project key] (per-project) Send a password-reset link via email or SMS. | body: {"externalId":"string","method":"string"}
+- POST /v1/identifier-recovery/password-reset [project key] (per-project) Send a password-reset link via email or SMS. | body: {"externalId":"string","method":"emailRecovery"}
 - POST /v1/identifier-recovery/password-reset/complete [project key] (per-project) Reset a user's password with a previously issued token. | body: {"token":"string","newPassword":"string"}
-- POST /v1/identifier-recovery/account-recovery [project key] (per-project) Send an account-recovery link (re-establish primary identifier). | body: {"identifier":"string","identifierType":"string","method":"string"}
+- POST /v1/identifier-recovery/account-recovery [project key] (per-project) Send an account-recovery link (re-establish primary identifier). | body: {"identifier":"string","identifierType":"email","method":"emailRecovery"}
 - POST /v1/identifier-recovery/account-recovery/complete [project key] (per-project) Complete an account-recovery flow by changing the primary identifier. | body: {"token":"string","newIdentifier":"string","identifierType":"string","otpCode":"string"}
 
 ### Reference
@@ -4311,12 +4362,12 @@ The API in three parts, by who is integrating. PUBLIC: catalogue and pricing, no
 - POST /v1/accounts [platform key (psk_)] (per-project) Open a virtual account | body: {"currency":"KES"}
 - GET /v1/accounts/banks [platform key (psk_)] (per-project) Bank codes for disbursement | params: currency(query)
 - GET /v1/accounts/{id} [platform key (psk_)] (per-project) Get one account | params: id*(path)
-- POST /v1/accounts/{id}/collections/preview [platform key (psk_)] (per-project) Preview a collection | params: id*(path) | body: {"amount":"string","rail":"mobile"}
+- POST /v1/accounts/{id}/collections/preview [platform key (psk_)] (per-project) Preview a collection | params: id*(path) | body: {"amount":"string"}
 - POST /v1/accounts/{id}/collections [platform key (psk_)] (per-project) Collect into the account | params: id*(path) | body: {"amount":"string","phone":"+254712345678","network":"Safaricom","reference":"string"}
-- POST /v1/accounts/{id}/disbursements/preview [platform key (psk_)] (per-project) Preview a disbursement | params: id*(path) | body: {"amount":"string","recipient":{"type":"mobile"}}
-- POST /v1/accounts/{id}/disbursements [platform key (psk_)] (per-project) Disburse from the account | params: id*(path) | body: {"amount":"string","recipient":{"type":"mobile"},"reference":"string"}
+- POST /v1/accounts/{id}/disbursements/preview [platform key (psk_)] (per-project) Preview a disbursement | params: id*(path) | body: {"amount":"string"}
+- POST /v1/accounts/{id}/disbursements [platform key (psk_)] (per-project) Disburse from the account | params: id*(path) | body: {"amount":"string"}
 - GET /v1/accounts/{id}/transactions [platform key (psk_)] (per-project) List transactions | params: id*(path), type(query), status(query), limit(query), cursor(query)
-- GET /v1/accounts/{id}/statement [platform key (psk_)] (per-project) Account statement | params: id*(path), from(query), to(query)
+- GET /v1/accounts/{id}/statement [platform key (psk_)] (per-project) Account statement | params: id*(path), from(query), to(query), format(query)
 - GET /v1/accounts/transactions/{txnId} [platform key (psk_)] (per-project) Get one transaction | params: txnId*(path)
 
 ### Wallet

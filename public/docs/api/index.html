@@ -174,6 +174,16 @@
 </tbody>
 </table>
 <p>Customer tokens are bound to the project the customer signed in through. Sign in with <code dir="auto">POST /v1/auth/sign-in</code> (email/phone OTP or external id + password), <code dir="auto">/v1/auth/sign-in/google</code> or <code dir="auto">/v1/auth/sign-in/apple</code>; refresh with <code dir="auto">POST /v1/auth/sessions/refresh</code>. With the widget or <code dir="auto">@rift-finance/react</code>, the widget does this for you.</p>
+<p>Pass <code dir="auto">mode: "session"</code> to a sign-in and you get a one-hour access token in the body plus an
+httpOnly <code dir="auto">rift_refresh</code> cookie. That cookie is scoped to the auth mount you signed in on —
+<code dir="auto">Path=/v1/auth</code> for a <code dir="auto">/v1/auth/sign-in</code> — so send the refresh with credentials included and
+to the same mount. Each refresh rotates the cookie; replaying a consumed one is treated as
+theft and revokes the whole session lineage.</p>
+<p><strong>Which token you asked for decides whether you also need <code dir="auto">X-API-Key</code>.</strong> A session token
+carries its own project claim, so it works on its own. The default long-lived token does not,
+and the project is resolved from the key instead — send that one without <code dir="auto">X-API-Key</code> and every
+authenticated route answers <code dir="auto">401 API key is missing or invalid.</code>, however good the token is.
+Send both and either works, which is what the examples here do.</p>
 <p><strong>Never put <code dir="auto">sk_</code> or <code dir="auto">psk_</code> keys in client code you do not control, and never put <code dir="auto">psk_</code> keys in any client.</strong> A <code dir="auto">psk_</code> key authorises money movement for the entire project.</p>
 <div class="expressive-code"><link rel="stylesheet" href="/docs/_astro/ec.72tsv.css"><script type="module" src="/docs/_astro/ec.0vx5m.js"></script><figure class="frame is-terminal not-content"><figcaption class="header"><span class="title"></span><span class="sr-only">Terminal window</span></figcaption><pre data-language="bash"><code><div class="ec-line"><div class="code"><span style="--0:#8B949E;--1:#5D646D"># Rift wallets: the customer's token</span></div></div><div class="ec-line"><div class="code"><span style="--0:#FFA657;--1:#953800">curl</span><span style="--0:#E6EDF3;--1:#1F2328"> </span><span style="--0:#A5D6FF;--1:#0A3069">https://sandbox.riftfi.com/v1/balances</span><span style="--0:#E6EDF3;--1:#1F2328"> </span><span style="--0:#FF7B72;--1:#C2202B">\</span></div></div><div class="ec-line"><div class="code"><span class="indent">  </span><span style="--0:#79C0FF;--1:#0550AE">-H</span><span style="--0:#E6EDF3;--1:#1F2328"> </span><span style="--0:#A5D6FF;--1:#0A3069">"Authorization: Bearer </span><span style="--0:#E6EDF3;--1:#1F2328">$CUSTOMER_TOKEN</span><span style="--0:#A5D6FF;--1:#0A3069">"</span><span style="--0:#E6EDF3;--1:#1F2328"> </span><span style="--0:#FF7B72;--1:#C2202B">\</span></div></div><div class="ec-line"><div class="code"><span class="indent">  </span><span style="--0:#79C0FF;--1:#0550AE">-H</span><span style="--0:#E6EDF3;--1:#1F2328"> </span><span style="--0:#A5D6FF;--1:#0A3069">"X-API-Key: sk_test_..."</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="curl https://sandbox.riftfi.com/v1/balances \  -H &quot;Authorization: Bearer $CUSTOMER_TOKEN&quot; \  -H &quot;X-API-Key: sk_test_...&quot;"><div></div></button></div></figure></div>
 <div class="expressive-code"><figure class="frame not-content"><figcaption class="header"></figcaption><pre data-language="ts"><code><div class="ec-line"><div class="code"><span style="--0:#8B949E;--1:#5D646D">// Your own wallets: a platform key, from your server only</span></div></div><div class="ec-line"><div class="code"><span style="--0:#FF7B72;--1:#C2202B">const</span><span style="--0:#E6EDF3;--1:#1F2328"> </span><span style="--0:#79C0FF;--1:#0550AE">res</span><span style="--0:#E6EDF3;--1:#1F2328"> </span><span style="--0:#FF7B72;--1:#C2202B">=</span><span style="--0:#E6EDF3;--1:#1F2328"> </span><span style="--0:#FF7B72;--1:#C2202B">await</span><span style="--0:#E6EDF3;--1:#1F2328"> </span><span style="--0:#D2A8FF;--1:#7649CA">fetch</span><span style="--0:#E6EDF3;--1:#1F2328">(</span><span style="--0:#A5D6FF;--1:#0A3069">"https://sandbox.riftfi.com/v1/platform/customers?limit=50"</span><span style="--0:#E6EDF3;--1:#1F2328">, {</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#E6EDF3;--1:#1F2328">  </span></span><span style="--0:#E6EDF3;--1:#1F2328">headers: { </span><span style="--0:#A5D6FF;--1:#0A3069">"X-API-Key"</span><span style="--0:#E6EDF3;--1:#1F2328">: process.env.</span><span style="--0:#79C0FF;--1:#0550AE">RIFT_PLATFORM_KEY</span><span style="--0:#FF7B72;--1:#C2202B">!</span><span style="--0:#E6EDF3;--1:#1F2328"> }, </span><span style="--0:#8B949E;--1:#5D646D">// psk_..., server-side only</span></div></div><div class="ec-line"><div class="code"><span style="--0:#E6EDF3;--1:#1F2328">});</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="// Your own wallets: a platform key, from your server onlyconst res = await fetch(&quot;https://sandbox.riftfi.com/v1/platform/customers?limit=50&quot;, {  headers: { &quot;X-API-Key&quot;: process.env.RIFT_PLATFORM_KEY! }, // psk_..., server-side only});"><div></div></button></div></figure></div>
@@ -189,8 +199,9 @@
 <li>A <code dir="auto">5xx</code> means the outcome is <strong>unknown</strong>, not failed. Look the resource up before retrying, and retry a money move only with the same <code dir="auto">Idempotency-Key</code>.</li>
 </ul>
 <div class="sl-heading-wrapper level-h2"><h2 id="endpoint-map">Endpoint map</h2><a class="sl-anchor-link" href="#endpoint-map"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Endpoint map”</span></a></div>
-<p>Auth legend: <strong>C</strong> customer token, <strong>K</strong> project key (<code dir="auto">sk_</code>), <strong>P</strong> platform key (<code dir="auto">psk_</code>) or owner session, <strong>—</strong> none. <strong>D</strong> marks routes that need <code dir="auto">X-Rift-Device</code> when device binding is enforced.</p>
+<p>Auth legend: <strong>C</strong> customer token, <strong>K</strong> project key (<code dir="auto">sk_</code>), <strong>P</strong> platform key (<code dir="auto">psk_</code>) or owner session, <strong>—</strong> none, <strong>(K)</strong> project key optional. <strong>D</strong> marks routes that need <code dir="auto">X-Rift-Device</code> when device binding is enforced.</p>
 <div class="sl-heading-wrapper level-h3"><h3 id="1-public">1. Public</h3><a class="sl-anchor-link" href="#1-public"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “1. Public”</span></a></div>
+<p>Nothing in this section requires a credential — every one of these answers without a key. Send your <code dir="auto">sk_</code> anyway where it is marked <strong>(K)</strong> and the call is attributed to your project for usage reporting; omit it and the call still works.</p>
 <table>
 <thead>
 <tr>
@@ -203,22 +214,22 @@
 <tr>
 <td>Rates and fees</td>
 <td><code dir="auto">GET /v1/rates</code>, <code dir="auto">POST /v1/rates/quote</code>, <code dir="auto">GET /v1/rates/withdrawal-fee</code></td>
-<td>K</td>
+<td>(K)</td>
 </tr>
 <tr>
 <td>Chains, tokens, assets</td>
 <td><code dir="auto">GET /v1/chains…</code>, <code dir="auto">/v1/tokens…</code>, <code dir="auto">/v1/assets…</code></td>
-<td>K</td>
+<td>(K)</td>
 </tr>
 <tr>
 <td>Rails and institutions</td>
 <td><code dir="auto">GET /v1/rails/{currency}/institutions</code>, <code dir="auto">/payment-methods</code>; <code dir="auto">GET /v1/reference/kenya/bank-paybills</code></td>
-<td>K</td>
+<td>(K)</td>
 </tr>
 <tr>
 <td>Payout countries</td>
 <td><code dir="auto">GET /v1/payouts/countries</code></td>
-<td>K</td>
+<td>—</td>
 </tr>
 <tr>
 <td>Plans</td>
@@ -228,6 +239,16 @@
 <tr>
 <td>Paying a payment link</td>
 <td><code dir="auto">POST /v1/invoices/{id}/payments</code></td>
+<td>—</td>
+</tr>
+<tr>
+<td>The payer’s view of a link</td>
+<td><code dir="auto">GET /v1/invoices/{id}/public</code></td>
+<td>—</td>
+</tr>
+<tr>
+<td>Paying a link by mobile money</td>
+<td><code dir="auto">GET /v1/invoices/{id}/onramp/quote</code>, <code dir="auto">POST /v1/invoices/{id}/onramp</code>, <code dir="auto">GET /v1/invoices/{id}/onramp/{orderId}</code></td>
 <td>—</td>
 </tr>
 </tbody>
