@@ -73,6 +73,11 @@
       "statusCode": 301
     },
     {
+      "source": "/@:handle",
+      "destination": "https://wallet.riftfi.com/@:handle",
+      "statusCode": 302
+    },
+    {
       "source": "/blog/black-market-is-a-price",
       "destination": "/blog/parallel-market-is-a-price",
       "permanent": true
