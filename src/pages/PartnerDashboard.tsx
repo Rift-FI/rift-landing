@@ -1,0 +1,401 @@
+import { Fragment, useEffect, useRef, useState } from "react";
+import { Helmet } from "react-helmet-async";
+import { useSearchParams } from "react-router-dom";
+import { PARTNER_API } from "../lib/links";
+
+/**
+ * /partners/dashboard — the partner's portfolio.
+ *
+ * Auth is device-link (WhatsApp-Web style): the desktop asks the backend for
+ * a pairing (QR + 9-digit code), the partner approves in their Rift app, and
+ * the backend hands back a scoped partner token we keep in localStorage.
+ *
+ * Then we show earnings, referred users, their transactions by type, and a
+ * withdraw-to-your-Rift-address action. Every number comes from the backend;
+ * `?preview=1` renders representative sample data so the design can be
+ * reviewed before the partner API is live.
+ *
+ * Backend contract (all under `${PARTNER_API}/v1/partners`):
+ *   POST /link/start                 → { linkId, code, qrPayload, expiresAt }
+ *   GET  /link/status?linkId=        → { status: pending|approved|expired, token? }
+ *   GET  /overview        (Bearer)   → Overview
+ *   GET  /referrals       (Bearer)   → { referrals: Referral[] }
+ *   GET  /transactions    (Bearer)   → { transactions: Txn[] }
+ *   POST /withdrawals     (Bearer)   → { status }
+ */
+
+const TOKEN_KEY = "rift_partner_token";
+
+type FlowKey = "offramp" | "onramp" | "w2w" | "bridge";
+interface Overview {
+  referralCode: string;
+  riftAddress: string;
+  displayName: string;
+  totalEarnedUsdc: number;
+  withdrawableUsdc: number;
+  pendingUsdc: number;
+  referredCount: number;
+  volumeByType: Record<FlowKey, number>;
+  earningsSeries: { date: string; usdc: number }[];
+}
+interface Referral { handle: string; joinedAt: string; txns: number; volumeUsd: number; earnedUsdc: number; }
+interface Txn { id: string; type: string; user: string; amountUsd: number; earnedUsdc: number; at: string; }
+
+const FLOW_LABEL: Record<FlowKey, string> = {
+  offramp: "Cash-outs", onramp: "Top-ups", w2w: "Sends", bridge: "Bridges",
+};
+
+const usd = (n: number) =>
+  "$" + (Number(n) || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const shortAddr = (a: string) => (a && a.length > 12 ? `${a.slice(0, 6)}…${a.slice(-4)}` : a || "");
+const ago = (iso: string) => {
+  const d = (Date.now() - new Date(iso).getTime()) / 86400000;
+  if (d < 1) return "today";
+  if (d < 2) return "yesterday";
+  return `${Math.floor(d)}d ago`;
+};
+
+// ── Sample data for ?preview=1 ─────────────────────────────────────────
+const SAMPLE: { overview: Overview; referrals: Referral[]; transactions: Txn[] } = {
+  overview: {
+    referralCode: "RKM447ST",
+    riftAddress: "0x9a4bA4dea75F43a617E9753c0e38521391021b8",
+    displayName: "Amina K.",
+    totalEarnedUsdc: 428.71,
+    withdrawableUsdc: 391.20,
+    pendingUsdc: 37.51,
+    referredCount: 63,
+    volumeByType: { offramp: 98340, onramp: 21100, w2w: 15420, bridge: 7260 },
+    earningsSeries: [
+      { date: "W1", usdc: 22 }, { date: "W2", usdc: 41 }, { date: "W3", usdc: 38 },
+      { date: "W4", usdc: 55 }, { date: "W5", usdc: 69 }, { date: "W6", usdc: 84 },
+      { date: "W7", usdc: 61 }, { date: "W8", usdc: 92 },
+    ],
+  },
+  referrals: [
+    { handle: "@sharonw", joinedAt: new Date(Date.now() - 1 * 86400000).toISOString(), txns: 14, volumeUsd: 4120, earnedUsdc: 12.36 },
+    { handle: "@brian.m", joinedAt: new Date(Date.now() - 6 * 86400000).toISOString(), txns: 9, volumeUsd: 2680, earnedUsdc: 8.04 },
+    { handle: "@joyce", joinedAt: new Date(Date.now() - 12 * 86400000).toISOString(), txns: 31, volumeUsd: 9950, earnedUsdc: 29.85 },
+    { handle: "@kwame", joinedAt: new Date(Date.now() - 20 * 86400000).toISOString(), txns: 5, volumeUsd: 1340, earnedUsdc: 4.02 },
+  ],
+  transactions: [
+    { id: "1", type: "offramp", user: "@sharonw", amountUsd: 320, earnedUsdc: 0.96, at: new Date(Date.now() - 2 * 3600000).toISOString() },
+    { id: "2", type: "w2w", user: "@joyce", amountUsd: 150, earnedUsdc: 0.45, at: new Date(Date.now() - 5 * 3600000).toISOString() },
+    { id: "3", type: "onramp", user: "@brian.m", amountUsd: 500, earnedUsdc: 1.5, at: new Date(Date.now() - 26 * 3600000).toISOString() },
+    { id: "4", type: "bridge", user: "@kwame", amountUsd: 240, earnedUsdc: 0.72, at: new Date(Date.now() - 50 * 3600000).toISOString() },
+  ],
+};
+
+async function api<T>(path: string, token: string | null, init?: RequestInit): Promise<T> {
+  const res = await fetch(`${PARTNER_API}/v1/partners${path}`, {
+    ...init,
+    headers: {
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(init?.headers || {}),
+    },
+  });
+  if (!res.ok) throw new Error(`${res.status}`);
+  return res.json() as Promise<T>;
+}
+
+export const PartnerDashboard = () => {
+  const [params] = useSearchParams();
+  const preview = params.get("preview") === "1";
+  const [token, setToken] = useState<string | null>(() =>
+    preview ? "preview" : localStorage.getItem(TOKEN_KEY)
+  );
+
+  return (
+    <div className="pd">
+      <Helmet>
+        <title>Partner dashboard · Rift</title>
+        <meta name="robots" content="noindex" />
+      </Helmet>
+      <div className="pd-wrap">
+        {token ? (
+          <Dashboard preview={preview} token={token} onLogout={() => { localStorage.removeItem(TOKEN_KEY); setToken(null); }} />
+        ) : (
+          <Pair onLinked={(t) => { localStorage.setItem(TOKEN_KEY, t); setToken(t); }} />
+        )}
+      </div>
+    </div>
+  );
+};
+
+// ── Pairing (device-link) ──────────────────────────────────────────────
+function Pair({ onLinked }: { onLinked: (token: string) => void }) {
+  const [code, setCode] = useState<string | null>(null);
+  const [state, setState] = useState<"starting" | "waiting" | "error">("starting");
+  const timer = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  useEffect(() => {
+    let linkId = "";
+    let cancelled = false;
+    (async () => {
+      try {
+        const r = await api<{ linkId: string; code: string }>("/link/start", null, { method: "POST", body: "{}" });
+        if (cancelled) return;
+        linkId = r.linkId;
+        setCode(r.code);
+        setState("waiting");
+        timer.current = setInterval(async () => {
+          try {
+            const s = await api<{ status: string; token?: string }>(`/link/status?linkId=${encodeURIComponent(linkId)}`, null);
+            if (s.status === "approved" && s.token) {
+              if (timer.current) clearInterval(timer.current);
+              onLinked(s.token);
+            } else if (s.status === "expired") {
+              if (timer.current) clearInterval(timer.current);
+              setState("error");
+            }
+          } catch { /* keep polling */ }
+        }, 2500);
+      } catch {
+        if (!cancelled) setState("error");
+      }
+    })();
+    return () => { cancelled = true; if (timer.current) clearInterval(timer.current); };
+  }, [onLinked]);
+
+  const digits = (code || "— — — — — — — — —").replace(/\s/g, "").split("");
+
+  return (
+    <div className="pd-pair">
+      <div className="pd-mark">R</div>
+      <h1>Link your Rift app</h1>
+      <p>Open Rift on your phone, go to <strong>Settings → Partner dashboard</strong>, and enter the code below — or scan the QR.</p>
+      <div className="pd-qr" aria-hidden="true">
+        <div style={{ textAlign: "center", color: "#9aa6b2", fontSize: 12, lineHeight: 1.4 }}>
+          <div className="pd-mark" style={{ margin: "0 auto 8px" }}>R</div>
+          Scan in the<br />Rift app
+        </div>
+      </div>
+      <div className="pd-codebox">
+        {digits.map((d, i) => (
+          <Fragment key={i}>
+            {i === 3 || i === 6 ? <span className="sep" /> : null}
+            <span>{d}</span>
+          </Fragment>
+        ))}
+      </div>
+      <div className="pd-hint">This code expires in a few minutes.</div>
+      <div className={"pd-status" + (state === "error" ? " err" : "")}>
+        <span className="dot" />
+        {state === "starting" && "Getting your code…"}
+        {state === "waiting" && "Waiting for you to approve in the Rift app…"}
+        {state === "error" && "Couldn't reach the partner service. Refresh to try again."}
+      </div>
+      <div className="pd-note">
+        Your Rift wallet is the login — there's no separate password. Only your
+        device can approve this link.
+      </div>
+    </div>
+  );
+}
+
+// ── Dashboard ──────────────────────────────────────────────────────────
+function Dashboard({ preview, token, onLogout }: { preview: boolean; token: string; onLogout: () => void }) {
+  const [ov, setOv] = useState<Overview | null>(preview ? SAMPLE.overview : null);
+  const [refs, setRefs] = useState<Referral[] | null>(preview ? SAMPLE.referrals : null);
+  const [txns, setTxns] = useState<Txn[] | null>(preview ? SAMPLE.transactions : null);
+  const [err, setErr] = useState(false);
+  const [showWithdraw, setShowWithdraw] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    if (preview) return;
+    let cancel = false;
+    (async () => {
+      try {
+        const [o, r, t] = await Promise.all([
+          api<Overview>("/overview", token),
+          api<{ referrals: Referral[] }>("/referrals", token),
+          api<{ transactions: Txn[] }>("/transactions", token),
+        ]);
+        if (cancel) return;
+        setOv(o); setRefs(r.referrals || []); setTxns(t.transactions || []);
+      } catch {
+        if (!cancel) setErr(true);
+      }
+    })();
+    return () => { cancel = true; };
+  }, [preview, token]);
+
+  if (err) {
+    return (
+      <div className="pd-pair">
+        <div className="pd-mark">R</div>
+        <h1>Couldn't load your dashboard</h1>
+        <p>Your session may have expired. Link your Rift app again.</p>
+        <button className="pd-btn pd-btn--dark" onClick={onLogout}>Re-link app</button>
+      </div>
+    );
+  }
+  if (!ov) {
+    return (
+      <div className="pd-pair">
+        <div className="pd-mark">R</div>
+        <h1>Loading your dashboard…</h1>
+        <div className="pd-status"><span className="dot" /> Fetching your earnings</div>
+      </div>
+    );
+  }
+
+  const copy = () => {
+    navigator.clipboard?.writeText(ov.referralCode).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); }).catch(() => {});
+  };
+  const maxBar = Math.max(1, ...ov.earningsSeries.map((p) => p.usdc));
+
+  return (
+    <Fragment>
+      {preview && (
+        <div className="pd-note" style={{ marginBottom: 18, textAlign: "center" }}>
+          Preview mode — representative sample data. Link your Rift app for live numbers.
+        </div>
+      )}
+
+      <div className="pd-top">
+        <div className="pd-id">
+          <div className="pd-avatar">{(ov.displayName || "R").slice(0, 1).toUpperCase()}</div>
+          <div>
+            <div className="pd-hello">Partner dashboard</div>
+            <div className="pd-name">{ov.displayName || "Your network"}</div>
+            <div className="pd-code">
+              Code <code>{ov.referralCode}</code>
+              <button className="pd-copy" onClick={copy}>{copied ? "Copied" : "Copy"}</button>
+            </div>
+          </div>
+        </div>
+        <div style={{ display: "flex", gap: 10 }}>
+          <button className="pd-btn pd-btn--primary" onClick={() => setShowWithdraw(true)}>Withdraw</button>
+          <button className="pd-btn pd-btn--ghost" onClick={onLogout}>Log out</button>
+        </div>
+      </div>
+
+      <div className="pd-stats">
+        <div className="pd-tile pd-tile--hero">
+          <div className="pd-tile-label">Total earned</div>
+          <div className="pd-tile-value">{usd(ov.totalEarnedUsdc)} <small>USDC</small></div>
+          <div className="pd-tile-sub">Paid out of Rift's fee on everything your referrals move.</div>
+        </div>
+        <div className="pd-tile">
+          <div className="pd-tile-label">Withdrawable now</div>
+          <div className="pd-tile-value">{usd(ov.withdrawableUsdc)}</div>
+          <div className="pd-tile-sub">{usd(ov.pendingUsdc)} still settling</div>
+        </div>
+        <div className="pd-tile">
+          <div className="pd-tile-label">People referred</div>
+          <div className="pd-tile-value">{ov.referredCount}</div>
+          <div className="pd-tile-sub">On your code</div>
+        </div>
+      </div>
+
+      <div className="pd-grid">
+        <div className="pd-panel">
+          <div className="pd-panel-head"><h3>Volume you've driven</h3><span>by type · all-time</span></div>
+          <div className="pd-flows">
+            {(Object.keys(FLOW_LABEL) as FlowKey[]).map((k) => (
+              <div className="pd-flow" key={k}>
+                <div className="k">{FLOW_LABEL[k]}</div>
+                <div className="v">{usd(ov.volumeByType?.[k] ?? 0)}</div>
+              </div>
+            ))}
+          </div>
+          <div className="pd-panel-head" style={{ marginTop: 20, marginBottom: 2 }}><h3>Earnings</h3><span>recent</span></div>
+          <div className="pd-bars">
+            {ov.earningsSeries.map((p, i) => (
+              <div key={i} className="pd-bar" style={{ height: `${Math.max(6, (p.usdc / maxBar) * 100)}%` }} title={`${p.date}: ${usd(p.usdc)}`} />
+            ))}
+          </div>
+        </div>
+
+        <div className="pd-panel">
+          <div className="pd-panel-head"><h3>People you referred</h3><span>{refs?.length ?? 0}</span></div>
+          {refs && refs.length ? (
+            <table className="pd-table">
+              <thead><tr><th>Who</th><th className="pd-num">Txns</th><th className="pd-num">Volume</th><th className="pd-num">Earned</th></tr></thead>
+              <tbody>
+                {refs.map((r) => (
+                  <tr key={r.handle}>
+                    <td>{r.handle}<div style={{ color: "var(--pd-muted)", fontSize: 11.5 }}>joined {ago(r.joinedAt)}</div></td>
+                    <td className="pd-num">{r.txns}</td>
+                    <td className="pd-num">{usd(r.volumeUsd)}</td>
+                    <td className="pd-num pd-earn">{usd(r.earnedUsdc)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ) : <div className="pd-empty">No referrals yet. Share your code to start earning.</div>}
+        </div>
+      </div>
+
+      <div className="pd-panel" style={{ marginTop: 16 }}>
+        <div className="pd-panel-head"><h3>Recent activity</h3><span>what your referrals moved</span></div>
+        {txns && txns.length ? (
+          <table className="pd-table">
+            <thead><tr><th>Type</th><th>Who</th><th className="pd-num">Amount</th><th className="pd-num">You earned</th><th className="pd-num">When</th></tr></thead>
+            <tbody>
+              {txns.map((t) => (
+                <tr key={t.id}>
+                  <td><span className="pd-pill">{FLOW_LABEL[t.type as FlowKey] || t.type}</span></td>
+                  <td>{t.user}</td>
+                  <td className="pd-num">{usd(t.amountUsd)}</td>
+                  <td className="pd-num pd-earn">{usd(t.earnedUsdc)}</td>
+                  <td className="pd-num" style={{ color: "var(--pd-muted)", fontWeight: 500 }}>{ago(t.at)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ) : <div className="pd-empty">No activity yet.</div>}
+      </div>
+
+      {showWithdraw && (
+        <Withdraw
+          preview={preview}
+          token={token}
+          max={ov.withdrawableUsdc}
+          address={ov.riftAddress}
+          onClose={() => setShowWithdraw(false)}
+        />
+      )}
+    </Fragment>
+  );
+}
+
+function Withdraw({ preview, token, max, address, onClose }: { preview: boolean; token: string; max: number; address: string; onClose: () => void; }) {
+  const [amount, setAmount] = useState(String(max.toFixed(2)));
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+
+  const submit = async () => {
+    const n = Number(amount);
+    if (!(n > 0) || n > max) { setMsg("Enter an amount up to your withdrawable balance."); return; }
+    if (preview) { setMsg("Preview mode — withdrawals are disabled here."); return; }
+    setBusy(true); setMsg(null);
+    try {
+      await api("/withdrawals", token, { method: "POST", body: JSON.stringify({ amountUsdc: n }) });
+      setMsg("Requested. It'll arrive in your Rift wallet shortly.");
+    } catch (e: any) {
+      setMsg(e?.message === "501" ? "Withdrawals open soon — your balance keeps accruing." : "Couldn't submit. Try again.");
+    } finally { setBusy(false); }
+  };
+
+  return (
+    <div className="pd-modal-bg" onClick={onClose}>
+      <div className="pd-modal" onClick={(e) => e.stopPropagation()}>
+        <h3>Withdraw to your Rift wallet</h3>
+        <p>Goes to your Rift address <strong>{shortAddr(address)}</strong> as USDC. Available: {usd(max)}.</p>
+        <label>Amount (USDC)</label>
+        <input value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" />
+        {msg && <div className="pd-note" style={{ marginBottom: 14 }}>{msg}</div>}
+        <div style={{ display: "flex", gap: 10 }}>
+          <button className="pd-btn pd-btn--primary pd-btn--block" disabled={busy} onClick={submit}>
+            {busy ? "Requesting…" : "Request withdrawal"}
+          </button>
+          <button className="pd-btn pd-btn--ghost" onClick={onClose}>Cancel</button>
+        </div>
+      </div>
+    </div>
+  );
+}

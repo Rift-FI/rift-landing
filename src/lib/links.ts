@@ -9,6 +9,15 @@ export const CONTACT_HREF = `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponen
 /** Yield (LP pool): invite-only, its own site. */
 export const YIELD_URL = "https://lp.riftfi.com";
 
+/**
+ * Backend base for the Partner dashboard API (device-link + earnings).
+ * Override with VITE_PARTNER_API at build time; defaults to the production
+ * API host. Partner endpoints live under `${PARTNER_API}/v1/partners/...`.
+ */
+export const PARTNER_API = (
+  import.meta.env.VITE_PARTNER_API || "https://api.riftfi.com"
+).replace(/\/$/, "");
+
 /** The Android app on Google Play. */
 export const PLAY_STORE_URL =
   "https://play.google.com/store/apps/details?id=xyz.riftfi.wallet";

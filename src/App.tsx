@@ -3,6 +3,8 @@ import { Nav } from "./components/rift/Nav";
 import { ScrollToTop } from "./components/motion/ScrollToTop";
 import { Home } from "./pages/Home";
 import { Businesses } from "./pages/Businesses";
+import { Partners } from "./pages/Partners";
+import { PartnerDashboard } from "./pages/PartnerDashboard";
 import { Blog } from "./pages/Blog";
 import { BlogPost } from "./pages/BlogPost";
 import { Terms } from "./pages/Terms";
@@ -18,6 +20,8 @@ function App() {
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/businesses" element={<Businesses />} />
+        <Route path="/partners" element={<Partners />} />
+        <Route path="/partners/dashboard" element={<PartnerDashboard />} />
         <Route path="/blog" element={<Blog />} />
         <Route path="/blog/:slug" element={<BlogPost />} />
         <Route path="/terms" element={<Terms />} />

@@ -68,6 +68,7 @@ export const Nav = () => {
         <div className="nav-links">
           <a href={anchor("payments")}>Payments</a>
           <a href={anchor("wallets")}>Wallets</a>
+          <Link to="/partners">Partners</Link>
           <a href={DOCS_URL}>Docs</a>
           <Link to="/blog">Blog</Link>
         </div>
@@ -102,6 +103,7 @@ export const Nav = () => {
         <div className="nav-mobile-panel">
           <a href={anchor("payments")} onClick={closeMenu}>Payments</a>
           <a href={anchor("wallets")} onClick={closeMenu}>Wallets</a>
+          <Link to="/partners" onClick={closeMenu}>Partners</Link>
           <a href={DOCS_URL} onClick={closeMenu}>Docs</a>
           <Link to="/blog" onClick={closeMenu}>Blog</Link>
           <a href={APP_URL} onClick={closeMenu}>Open the app</a>
