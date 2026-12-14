@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import { Helmet } from "react-helmet-async";
 import { useSearchParams } from "react-router-dom";
+import { QRCodeSVG } from "qrcode.react";
 import { PARTNER_API } from "../lib/links";
 
 /**
@@ -126,6 +127,7 @@ export const PartnerDashboard = () => {
 // ── Pairing (device-link) ──────────────────────────────────────────────
 function Pair({ onLinked }: { onLinked: (token: string) => void }) {
   const [code, setCode] = useState<string | null>(null);
+  const [qr, setQr] = useState<string | null>(null);
   const [state, setState] = useState<"starting" | "waiting" | "error">("starting");
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
 
@@ -134,10 +136,11 @@ function Pair({ onLinked }: { onLinked: (token: string) => void }) {
     let cancelled = false;
     (async () => {
       try {
-        const r = await api<{ linkId: string; code: string }>("/link/start", null, { method: "POST", body: "{}" });
+        const r = await api<{ linkId: string; code: string; qrPayload: string }>("/link/start", null, { method: "POST", body: "{}" });
         if (cancelled) return;
         linkId = r.linkId;
         setCode(r.code);
+        setQr(r.qrPayload);
         setState("waiting");
         timer.current = setInterval(async () => {
           try {
@@ -165,11 +168,15 @@ function Pair({ onLinked }: { onLinked: (token: string) => void }) {
       <div className="pd-mark">R</div>
       <h1>Link your Rift app</h1>
       <p>Open Rift on your phone, go to <strong>Settings → Partner dashboard</strong>, and enter the code below — or scan the QR.</p>
-      <div className="pd-qr" aria-hidden="true">
-        <div style={{ textAlign: "center", color: "#9aa6b2", fontSize: 12, lineHeight: 1.4 }}>
-          <div className="pd-mark" style={{ margin: "0 auto 8px" }}>R</div>
-          Scan in the<br />Rift app
-        </div>
+      <div className="pd-qr">
+        {qr ? (
+          <QRCodeSVG value={qr} size={168} level="M" marginSize={0} bgColor="#ffffff" fgColor="#0b0f14" />
+        ) : (
+          <div style={{ textAlign: "center", color: "#9aa6b2", fontSize: 12, lineHeight: 1.4 }}>
+            <div className="pd-mark" style={{ margin: "0 auto 8px" }}>R</div>
+            Getting your<br />QR code…
+          </div>
+        )}
       </div>
       <div className="pd-codebox">
         {digits.map((d, i) => (
