@@ -413,3 +413,29 @@ nav.top .announce:hover .announce-cta { text-decoration: underline; text-underli
 nav.top .announce { height: 38px; min-height: 0; padding-top: 0; padding-bottom: 0; white-space: nowrap; overflow: hidden; }
 nav.top .nav-mobile { inset: calc(70px + 38px) 0 0 0; }
 nav.top .nav-mobile-panel { max-height: calc(100vh - 70px - 38px); }
+
+
+/* ── FOOTER (global) ───────────────────────────────────────────────────
+   InstitutionalFooter is shared across /blog, /blog/:slug, /terms,
+   /privacy, /delete-account, /businesses and the home page. The scoped
+   copy under .rift-home never reached those other routes, so the links
+   collapsed into one run of text on them (e.g. the Journal page). These
+   global rules own the footer on every route; `footer.foot` is specific
+   enough to win, and `--var`s resolve from the global :root above. */
+footer.foot { background: var(--paper); border-top: 1px solid var(--rule-soft); padding: 34px 0; }
+footer.foot .foot-in {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 14px 32px; flex-wrap: wrap;
+}
+footer.foot .foot-legal {
+  font-family: var(--sans); font-size: 13px; line-height: 1.55; color: var(--ink-35);
+}
+footer.foot .foot-links {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 10px 24px;
+}
+footer.foot .foot-links a {
+  font-family: var(--sans); font-size: 13px; color: var(--ink-55);
+  text-decoration: none; transition: color .15s ease;
+}
+footer.foot .foot-links a:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+footer.foot .foot-links a:focus-visible { outline: 2px solid var(--acc); outline-offset: 3px; border-radius: 2px; }

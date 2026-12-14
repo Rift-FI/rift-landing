@@ -3,7 +3,6 @@ title: Compressing the Dollar
 description: African cross-border payments do not have a messaging problem. They have a dollar problem. Netting is how you shrink it.
 date: 2026-08-18
 author: Amschel
-cover: /tally.jpg
 tags: [Essay, Netting, Settlement, Africa]
 ---
 

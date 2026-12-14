@@ -258,13 +258,14 @@
   .bl-grid {
     display: grid;
     grid-template-columns: 1fr;
-    gap: 1rem;
+    gap: 1.25rem;
 
     @include mixins.tablet-landscape-up() {
       grid-template-columns: repeat(2, 1fr);
     }
     @include mixins.desktop() {
       grid-template-columns: repeat(3, 1fr);
+      gap: 1.5rem;
     }
 
     .bl-card {
@@ -438,11 +439,17 @@
 #blog-page .bl-card-body h3,
 #blog-page .bl-card-body p { text-decoration: none; }
 
-/* don't flash a coloured border on hover — keep it neutral, just the lift */
-#blog-page .bl-featured-inner:hover,
-.theme-dark #blog-page .bl-featured-inner:hover { border-color: rgba(255, 255, 255, 0.1); }
-#blog-page .bl-grid article:hover,
+/* don't flash a coloured border on hover — keep it neutral, just the lift.
+   Light and dark each get their own tone so the border stays faintly
+   visible and the shadow suits the surface (a near-black 0.7 shadow reads
+   as harsh on the light page). */
+#blog-page .bl-featured-inner:hover { border-color: rgba(3, 33, 28, 0.12); }
+.theme-dark #blog-page .bl-featured-inner:hover { border-color: rgba(255, 255, 255, 0.12); }
+#blog-page .bl-grid article:hover {
+  border-color: rgba(3, 33, 28, 0.12);
+  box-shadow: 0 18px 38px -22px rgba(3, 33, 28, 0.3);
+}
 .theme-dark #blog-page .bl-grid article:hover {
-  border-color: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.12);
   box-shadow: 0 16px 32px -16px rgba(0, 0, 0, 0.7);
 }

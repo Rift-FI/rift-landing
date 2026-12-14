@@ -597,7 +597,7 @@ nav.top .nav-mobile-panel a { min-height: 44px; }
 /* Touch targets on the other routes that share the nav (/businesses, /blog,
    /terms). Visual size unchanged where possible; the hit area grows. */
 @media (max-width: 1024px), (pointer: coarse) {
-  footer.foot .foot-links { gap: 0 8px; }
+  footer.foot .foot-links { gap: 8px 18px; }
   footer.foot .foot-links a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 4px; }
   .cta-tlink { position: relative; }
   .cta-tlink::after { content: ""; position: absolute; inset: -10px -6px; }
