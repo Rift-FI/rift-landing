@@ -36,7 +36,7 @@
       background: #fff;
       border: 1px solid rgba(colors.$textprimary, 0.08);
       box-shadow: 0 12px 30px -16px rgba(colors.$textprimary, 0.15);
-      color: colors.$blueaccent;
+      color: colors.$blueaccentaa; // AA-safe teal (brand #0093b2 fails on white)
       font-weight: 600;
       font-size: 0.8rem;
       letter-spacing: 0.08em;
