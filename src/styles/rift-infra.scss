@@ -294,9 +294,9 @@ section { border-top: 1px solid var(--hair); }
 .hero-badge:hover svg { transform: translateX(3px); }
 .hero h1 {
   font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
-  margin: 30px auto 0; max-width: 15ch;
-  font-size: clamp(42px, 7.4vw, 92px); font-weight: 700;
-  letter-spacing: -0.04em; line-height: 1.0; text-wrap: balance;
+  margin: 30px auto 0; max-width: 18ch;
+  font-size: clamp(30px, 4.6vw, 54px); font-weight: 700;
+  letter-spacing: -0.03em; line-height: 1.05; text-wrap: balance;
 }
 .hero h1 .h1-strong { color: var(--ink); }
 .hero h1 .h1-muted { color: var(--brand-text); font-weight: 700; }
