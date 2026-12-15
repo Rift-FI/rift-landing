@@ -257,22 +257,62 @@
     border: 1px solid var(--pd-line); background: #fff; display: grid; place-items: center;
     img, svg { width: 168px; height: 168px; }
   }
-  &-codebox {
-    display: flex; gap: 8px; justify-content: center; margin: 4px 0 8px;
-    span {
-      width: 38px; height: 50px; display: grid; place-items: center;
-      font-family: "Archivo", monospace; font-size: 24px; font-weight: 800;
-      background: var(--pd-wash); border: 1px solid var(--pd-line); border-radius: 10px;
-    }
-    span.sep { border: none; background: transparent; width: 6px; }
+  &-qr-skel { text-align: center; color: var(--pd-muted); font-size: 13px; line-height: 1.4; }
+
+  // "or enter this code" — hairline divider between the QR and the code.
+  &-or {
+    display: flex; align-items: center; gap: 12px; max-width: 300px; margin: 14px auto 12px;
+    color: var(--pd-muted); font-size: 11.5px; font-weight: 600; letter-spacing: .02em;
+    &::before, &::after { content: ""; flex: 1; height: 1px; background: var(--pd-line); }
+    span { white-space: nowrap; }
   }
-  &-hint { font-size: 12.5px; color: var(--pd-muted); margin-top: 4px; }
+
+  // The code is a button: the whole block copies on tap, borders cue the accent
+  // on hover, and flash green once copied.
+  &-codebox {
+    display: flex; gap: 8px; justify-content: center; align-items: center;
+    appearance: none; background: transparent; border: none; font: inherit;
+    width: 100%; padding: 4px; margin: 0 0 8px; cursor: pointer; border-radius: 14px;
+    span {
+      flex: 0 1 38px; height: 50px; display: grid; place-items: center;
+      font-family: "Archivo", monospace; font-size: 24px; font-weight: 800; color: var(--pd-ink);
+      background: var(--pd-wash); border: 1px solid var(--pd-line); border-radius: 10px;
+      transition: border-color .14s ease, color .14s ease;
+    }
+    span.sep { flex: 0 0 6px; border: none; background: transparent; }
+    &:hover:not(:disabled) span:not(.sep) { border-color: var(--pd-accent); }
+    &.is-copied span:not(.sep) { border-color: var(--pd-success); color: var(--pd-success); }
+    &:disabled { cursor: default; }
+  }
+
+  // Explicit copy affordance under the code, with copied feedback.
+  &-copycode {
+    display: inline-flex; align-items: center; gap: 6px; margin: 0 auto 2px;
+    appearance: none; background: transparent; border: none; cursor: pointer; font: inherit;
+    color: var(--pd-accent); font-weight: 700; font-size: 13px; padding: 5px 10px; border-radius: 9px;
+    transition: color .12s ease, background .12s ease;
+    svg { display: block; }
+    &:hover:not(:disabled) { background: var(--pd-wash); color: var(--pd-accent-deep); }
+    &.is-ok { color: var(--pd-success); }
+    &:disabled { opacity: .45; cursor: default; }
+  }
+
+  &-hint {
+    font-size: 12.5px; color: var(--pd-muted); margin-top: 8px;
+    font-variant-numeric: tabular-nums;
+  }
   &-status {
     display: inline-flex; align-items: center; gap: 8px; margin-top: 18px;
     font-size: 13px; font-weight: 700; color: var(--pd-muted);
     .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--pd-accent); animation: pd-pulse 1.3s infinite; }
     &.err .dot { background: var(--pd-danger); animation: none; }
     &.ok .dot { background: var(--pd-accent); animation: none; }
+  }
+  // Error state gets a real in-page retry, not "refresh the browser".
+  &-retry {
+    display: flex; flex-direction: column; align-items: center; gap: 12px; margin-top: 18px;
+    .pd-status { margin-top: 0; }
+    .pd-btn { padding: 9px 22px; }
   }
   &-note {
     margin-top: 20px; font-size: 12px; color: var(--pd-muted);

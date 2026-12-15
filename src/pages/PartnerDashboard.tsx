@@ -183,73 +183,159 @@ export const PartnerDashboard = () => {
 };
 
 // ── Pairing (device-link) ──────────────────────────────────────────────
+const CopyIcon = () => (
+  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+    strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <rect x="9" y="9" width="13" height="13" rx="2" />
+    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+  </svg>
+);
+const CheckIcon = () => (
+  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+    strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M20 6 9 17l-5-5" />
+  </svg>
+);
+
+const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+
 function Pair({ onLinked }: { onLinked: (token: string) => void }) {
   const [code, setCode] = useState<string | null>(null);
   const [qr, setQr] = useState<string | null>(null);
   const [state, setState] = useState<"starting" | "waiting" | "error">("starting");
-  const timer = useRef<ReturnType<typeof setInterval> | null>(null);
+  const [remaining, setRemaining] = useState<number | null>(null);
+  const [copied, setCopied] = useState(false);
 
-  useEffect(() => {
-    let linkId = "";
-    let cancelled = false;
+  const poll = useRef<ReturnType<typeof setInterval> | null>(null);
+  const tick = useRef<ReturnType<typeof setInterval> | null>(null);
+  const attempt = useRef(0);
+  // start() refreshes the code and recurses on expiry, so it lives in a ref
+  // to stay callable from the timers it sets up without a stale closure.
+  const startRef = useRef<() => void>(() => {});
+
+  const stop = () => {
+    if (poll.current) { clearInterval(poll.current); poll.current = null; }
+    if (tick.current) { clearInterval(tick.current); tick.current = null; }
+  };
+
+  startRef.current = () => {
+    stop();
+    const mine = ++attempt.current; // ignore any in-flight response from a prior attempt
+    setState("starting");
+    setCode(null); setQr(null); setRemaining(null); setCopied(false);
     (async () => {
       try {
-        const r = await api<{ linkId: string; code: string; qrPayload: string }>("/link/start", null, { method: "POST", body: "{}" });
-        if (cancelled) return;
-        linkId = r.linkId;
+        const r = await api<{ linkId: string; code: string; qrPayload: string; expiresAt?: string }>(
+          "/link/start", null, { method: "POST", body: "{}" }
+        );
+        if (mine !== attempt.current) return;
         setCode(r.code);
         setQr(r.qrPayload);
         setState("waiting");
-        timer.current = setInterval(async () => {
+
+        // Live expiry: silently pull a fresh code the moment this one lapses,
+        // so the partner never stares at a dead code. The status poll below is
+        // the backstop if the server expires it before our clock does.
+        const exp = r.expiresAt ? new Date(r.expiresAt).getTime() : 0;
+        if (exp > Date.now()) {
+          setRemaining(Math.round((exp - Date.now()) / 1000));
+          tick.current = setInterval(() => {
+            const left = Math.round((exp - Date.now()) / 1000);
+            setRemaining(Math.max(0, left));
+            if (left <= 0) startRef.current();
+          }, 1000);
+        }
+
+        poll.current = setInterval(async () => {
           try {
-            const s = await api<{ status: string; token?: string }>(`/link/status?linkId=${encodeURIComponent(linkId)}`, null);
-            if (s.status === "approved" && s.token) {
-              if (timer.current) clearInterval(timer.current);
-              onLinked(s.token);
-            } else if (s.status === "expired") {
-              if (timer.current) clearInterval(timer.current);
-              setState("error");
-            }
+            const s = await api<{ status: string; token?: string }>(
+              `/link/status?linkId=${encodeURIComponent(r.linkId)}`, null
+            );
+            if (mine !== attempt.current) return;
+            if (s.status === "approved" && s.token) { stop(); onLinked(s.token); }
+            else if (s.status === "expired") startRef.current();
           } catch { /* keep polling */ }
         }, 2500);
       } catch {
-        if (!cancelled) setState("error");
+        if (mine !== attempt.current) return;
+        stop();
+        setState("error");
       }
     })();
-    return () => { cancelled = true; if (timer.current) clearInterval(timer.current); };
-  }, [onLinked]);
+  };
 
-  const digits = (code || "· · · · · · · · ·").replace(/\s/g, "").split("");
+  useEffect(() => {
+    startRef.current();
+    return stop;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const copyCode = () => {
+    if (!code) return;
+    navigator.clipboard?.writeText(code.replace(/\s/g, ""))
+      .then(() => { setCopied(true); setTimeout(() => setCopied(false), 1600); })
+      .catch(() => {});
+  };
+
+  const digits = (code || "·········").replace(/\s/g, "").split("");
 
   return (
     <div className="pd-pair">
       <img className="pd-mark" src="/assets/rift-logo.png" alt="Rift" />
       <h1>Link your Rift app</h1>
-      <p>Open Rift on your phone, go to <strong>Settings → Partners</strong>, and enter the code below, or scan the QR.</p>
+      <p>Open Rift on your phone, go to <strong>Settings → Partners</strong>, then scan this QR — or type the code in by hand.</p>
+
       <div className="pd-qr">
         {qr ? (
           <QRCodeSVG value={qr} size={168} level="M" marginSize={0} bgColor="#ffffff" fgColor="#0b0f14" />
         ) : (
-          <div style={{ textAlign: "center", color: "#566265", fontSize: 13, lineHeight: 1.4 }}>
-            Getting your<br />QR code…
-          </div>
+          <div className="pd-qr-skel">Getting your<br />QR code…</div>
         )}
       </div>
-      <div className="pd-codebox">
+
+      <div className="pd-or"><span>or enter this code</span></div>
+
+      <button
+        type="button"
+        className={"pd-codebox" + (copied ? " is-copied" : "")}
+        onClick={copyCode}
+        disabled={!code}
+        title="Tap to copy"
+        aria-label={code ? `Copy code ${digits.join(" ")}` : "Waiting for your code"}
+      >
         {digits.map((d, i) => (
           <Fragment key={i}>
             {i === 3 || i === 6 ? <span className="sep" /> : null}
             <span>{d}</span>
           </Fragment>
         ))}
-      </div>
-      <div className="pd-hint">This code expires in a few minutes.</div>
-      <div className={"pd-status" + (state === "error" ? " err" : "")}>
-        <span className="dot" />
-        {state === "starting" && "Getting your code…"}
-        {state === "waiting" && "Waiting for you to approve in the Rift app…"}
-        {state === "error" && "Couldn't reach the partner service. Refresh to try again."}
-      </div>
+      </button>
+
+      <button
+        type="button"
+        className={"pd-copycode" + (copied ? " is-ok" : "")}
+        onClick={copyCode}
+        disabled={!code}
+      >
+        {copied ? <><CheckIcon /> Copied</> : <><CopyIcon /> Copy code</>}
+      </button>
+
+      {state === "waiting" && remaining != null && (
+        <div className="pd-hint">Code refreshes in {mmss(remaining)}</div>
+      )}
+
+      {state === "error" ? (
+        <div className="pd-retry">
+          <div className="pd-status err"><span className="dot" />Couldn't reach the partner service.</div>
+          <button type="button" className="pd-btn pd-btn--dark" onClick={() => startRef.current()}>Try again</button>
+        </div>
+      ) : (
+        <div className="pd-status">
+          <span className="dot" />
+          {state === "starting" ? "Getting your code…" : "Waiting for you to approve in the Rift app…"}
+        </div>
+      )}
+
       <div className="pd-note">
         Your Rift wallet is the login, so there's no separate password. Only your
         device can approve this link.
