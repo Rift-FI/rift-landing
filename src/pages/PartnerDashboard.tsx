@@ -43,7 +43,7 @@ interface Referral { handle: string; joinedAt: string; txns: number; volumeUsd: 
 interface Txn { id: string; type: string; user: string; amountUsd: number; earnedUsdc: number; at: string; }
 
 const FLOW_LABEL: Record<FlowKey, string> = {
-  offramp: "Cash-outs", onramp: "Top-ups", w2w: "Sends", bridge: "Bridges",
+  offramp: "Cash outs", onramp: "Top ups", w2w: "Sends", bridge: "Bridges",
 };
 
 const usd = (n: number) =>
@@ -223,7 +223,7 @@ function Pair({ onLinked }: { onLinked: (token: string) => void }) {
 
   return (
     <div className="pd-pair">
-      <div className="pd-mark">R</div>
+      <img className="pd-mark" src="/assets/rift-logo.png" alt="Rift" />
       <h1>Link your Rift app</h1>
       <p>Open Rift on your phone, go to <strong>Settings → Partners</strong>, and enter the code below, or scan the QR.</p>
       <div className="pd-qr">
@@ -358,6 +358,8 @@ function Dashboard({ preview, token, onLogout }: { preview: boolean; token: stri
         </div>
       </div>
 
+      <Corridors />
+
       <div className="pd-grid">
         <div className="pd-panel">
           <div className="pd-panel-head"><h3>Volume you've driven</h3><span>by type · all-time</span></div>
@@ -436,6 +438,162 @@ function Dashboard({ preview, token, onLogout }: { preview: boolean; token: stri
         />
       )}
     </Fragment>
+  );
+}
+
+// ── Live corridors (public backend: /v1/payouts/countries + /v1/rates) ──────
+// Public, CORS-open endpoints — we send NO api key and NO bearer, because
+// either one flips CORS to known-origins / auth. Rates + availability are
+// live (the backend shrinks caps and pauses directions as float moves), so
+// this always reflects what a partner's people can actually do right now.
+interface Rail { mobile: string[]; bank: boolean; till: boolean; paybill: boolean; }
+interface CorridorCountry {
+  country: string; currency: string; rails: Rail;
+  offrampActive: boolean; onrampActive: boolean;
+  offrampStatus?: "available" | "paused" | "unsupported";
+  onrampStatus?: "available" | "paused" | "unsupported";
+  limits?: { min: number; max: number };
+  onrampLimits?: { min: number; max: number };
+}
+interface CorridorRate {
+  currency: string; decimals: number;
+  onramp: number | null; offramp: number | null;
+  onrampMax: number; offrampMax: number;
+}
+
+const railList = (r: Rail): string => {
+  const parts = [...(r?.mobile || [])];
+  if (r?.bank) parts.push("Bank");
+  if (r?.till) parts.push("Till");
+  if (r?.paybill) parts.push("Paybill");
+  return parts.join(", ");
+};
+const grp = (n: number) => (Number(n) || 0).toLocaleString("en-US", { maximumFractionDigits: 0 });
+const rate2 = (n: number | null | undefined) =>
+  n == null ? "" : Number(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+function StatusPill({ live }: { live: boolean }) {
+  return <span className={"pd-dot-pill " + (live ? "is-live" : "is-paused")}>{live ? "Live" : "Paused"}</span>;
+}
+
+function Corridors() {
+  const [countries, setCountries] = useState<CorridorCountry[] | null>(null);
+  const [rates, setRates] = useState<Record<string, CorridorRate>>({});
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let cancel = false;
+    (async () => {
+      try {
+        const [c, r] = await Promise.all([
+          fetch(`${PARTNER_API}/v1/payouts/countries`).then((x) => (x.ok ? x.json() : Promise.reject())),
+          fetch(`${PARTNER_API}/v1/rates`).then((x) => (x.ok ? x.json() : Promise.reject())),
+        ]);
+        if (cancel) return;
+        const rmap: Record<string, CorridorRate> = {};
+        for (const row of (r?.currencies || [])) rmap[row.currency] = row;
+        setRates(rmap);
+        setCountries(Array.isArray(c) ? c : []);
+      } catch {
+        if (!cancel) setFailed(true);
+      }
+    })();
+    return () => { cancel = true; };
+  }, []);
+
+  if (failed) return null; // non-blocking: omit the section if the public API is unreachable
+  if (!countries) {
+    return (
+      <div className="pd-panel" style={{ marginTop: 16 }}>
+        <div className="pd-panel-head"><h3>Live corridors</h3><span>loading</span></div>
+        <div className="pd-empty">Loading live corridors…</div>
+      </div>
+    );
+  }
+
+  const payouts = countries
+    .filter((c) => c.offrampStatus !== "unsupported")
+    .sort((a, b) => Number(b.offrampActive) - Number(a.offrampActive) || a.country.localeCompare(b.country));
+  const collections = countries
+    .filter((c) => c.onrampStatus !== "unsupported")
+    .sort((a, b) => Number(b.onrampActive) - Number(a.onrampActive) || a.country.localeCompare(b.country));
+
+  return (
+    <div className="pd-panel pd-corridors" style={{ marginTop: 16 }}>
+      <div className="pd-panel-head">
+        <h3>Live corridors</h3>
+        <span>what your people can do right now</span>
+      </div>
+      <p className="pd-corridors-lead">
+        Refer anyone in these countries. Rates are all in, every fee included, and update live.
+      </p>
+
+      <div className="pd-corridors-grid">
+        <div className="pd-corridor-col">
+          <div className="pd-corridor-kicker">Cash out <span>send to local money</span></div>
+          <div className="pd-tscroll">
+            <table className="pd-table pd-ctable">
+              <thead>
+                <tr>
+                  <th className="pd-cth">Country</th>
+                  <th className="pd-cth">Pays to</th>
+                  <th className="pd-cth pd-num">1 USDC</th>
+                  <th className="pd-cth pd-num">Up to</th>
+                </tr>
+              </thead>
+              <tbody>
+                {payouts.map((c) => {
+                  const rt = rates[c.currency];
+                  const max = c.limits?.max ?? rt?.offrampMax;
+                  return (
+                    <tr key={c.currency} className={c.offrampActive ? "" : "is-off"}>
+                      <td>
+                        <div className="pd-ccountry">{c.country} <StatusPill live={c.offrampActive} /></div>
+                        <div className="pd-ccur">{c.currency}</div>
+                      </td>
+                      <td className="pd-crails">{railList(c.rails) || "Bank"}</td>
+                      <td className="pd-num">{rt ? `${rate2(rt.offramp)} ${c.currency}` : ""}</td>
+                      <td className="pd-num">{max != null ? grp(max) : ""}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div className="pd-corridor-col">
+          <div className="pd-corridor-kicker">Cash in <span>collect local money</span></div>
+          <div className="pd-tscroll">
+            <table className="pd-table pd-ctable">
+              <thead>
+                <tr>
+                  <th className="pd-cth">Country</th>
+                  <th className="pd-cth pd-num">1 USDC costs</th>
+                  <th className="pd-cth pd-num">Up to</th>
+                </tr>
+              </thead>
+              <tbody>
+                {collections.map((c) => {
+                  const rt = rates[c.currency];
+                  const max = c.onrampLimits?.max ?? rt?.onrampMax;
+                  return (
+                    <tr key={c.currency} className={c.onrampActive ? "" : "is-off"}>
+                      <td>
+                        <div className="pd-ccountry">{c.country} <StatusPill live={c.onrampActive} /></div>
+                        <div className="pd-ccur">{c.currency}</div>
+                      </td>
+                      <td className="pd-num">{c.onrampActive && rt ? `${rate2(rt.onramp)} ${c.currency}` : ""}</td>
+                      <td className="pd-num">{c.onrampActive && max != null ? grp(max) : ""}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
   );
 }
 

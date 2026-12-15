@@ -16,6 +16,7 @@
   --pd-wash: #f8f9f9;       // surface-subtle
   --pd-muted: #566265;      // text-muted
   --pd-danger: #b42318;
+  --pd-success: #1d7a4c;    // app success green (live corridors)
 
   min-height: 100vh;
   background: var(--pd-bg);
@@ -153,6 +154,42 @@
   &-earn { color: var(--pd-accent); font-weight: 800; }
   &-empty { text-align: center; color: var(--pd-muted); padding: 28px 10px; font-size: 13.5px; }
 
+  // ── Live corridors ─────────────────────────────────────────────────────
+  &-corridors-lead {
+    margin: -4px 0 16px; font-size: 13px; color: var(--pd-muted); line-height: 1.5; max-width: 620px;
+  }
+  &-corridors-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+  &-corridor-kicker {
+    display: flex; align-items: baseline; gap: 8px; margin-bottom: 6px;
+    font-family: "Archivo", sans-serif; font-weight: 800; font-size: 14px; color: var(--pd-ink);
+    span { font-family: "Inter", sans-serif; font-weight: 600; font-size: 11px; letter-spacing: .04em;
+      text-transform: uppercase; color: var(--pd-muted); }
+  }
+  // Non-sortable corridor headers (plain cells, not buttons).
+  &-cth {
+    padding: 8px 10px; font-size: 11px; letter-spacing: .06em; text-transform: uppercase;
+    font-weight: 700; color: var(--pd-muted);
+    &.pd-num { text-align: right; }
+  }
+  &-ctable { font-size: 13px; }
+  &-ccountry { display: flex; align-items: center; gap: 7px; font-weight: 700; }
+  &-ccur { font-size: 11px; color: var(--pd-muted); font-weight: 600; margin-top: 1px; }
+  &-crails { color: var(--pd-muted); font-size: 12px; line-height: 1.4; }
+  &-table tr.is-off { opacity: .5; }
+  // Status chip: green dot = live, muted = paused.
+  &-dot-pill {
+    display: inline-flex; align-items: center; gap: 5px; font-size: 10.5px; font-weight: 700;
+    padding: 2px 8px 2px 7px; border-radius: 999px; text-transform: uppercase; letter-spacing: .04em;
+    border: 1px solid var(--pd-line);
+    &::before { content: ""; width: 6px; height: 6px; border-radius: 50%; }
+    &.is-live { color: var(--pd-success); background: rgba(29, 122, 76, .08); border-color: rgba(29, 122, 76, .22);
+      &::before { background: var(--pd-success); } }
+    &.is-paused { color: var(--pd-muted); background: var(--pd-wash);
+      &::before { background: var(--pd-muted); } }
+  }
+  // Tables scroll sideways rather than squashing on small screens.
+  &-tscroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+
   // ── Pairing (device-link) screen ──────────────────────────────────────
   &-pair {
     max-width: 440px; margin: 7vh auto 0; background: var(--pd-paper);
@@ -214,10 +251,14 @@
     &-stats { grid-template-columns: 1fr 1fr; }
     &-tile--hero { grid-column: 1 / -1; }
     &-grid { grid-template-columns: 1fr; }
+    &-corridors-grid { grid-template-columns: 1fr; gap: 20px; }
   }
   @media (max-width: 520px) {
     &-stats { grid-template-columns: 1fr; }
     padding-left: 16px; padding-right: 16px;
+    &-panel { padding: 18px 16px; }
+    // Keep corridor columns readable: scroll inside the card instead of crushing.
+    &-ctable { min-width: 300px; }
   }
 }
 
