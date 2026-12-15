@@ -1,23 +1,24 @@
-@use "./constants/colors" as c;
-
 // ── Rift Partners dashboard ─────────────────────────────────────────────
 // Self-contained, .pd- prefixed so it never collides with the marketing
-// styles. Rift brand ONLY: ink #121212, lime #c3f709, teal #0093b2, white.
-// No gradients, no off-brand colour — flat fills and hairlines, Minisend-clean.
+// styles. Uses the Rift WALLET APP's exact B2B palette — white cards,
+// near-black ink, ONE teal accent (the app's button colour). No lime, no
+// gradients, no off-brand colour. Flat fills + hairlines, app-clean.
 
 .pd {
-  --pd-ink: #{c.$textprimary};      // #121212
-  --pd-lime: #{c.$buttonlime};      // #c3f709
-  --pd-teal: #{c.$blueaccent};      // #0093b2
-  --pd-teal-deep: #0a6e85;
-  --pd-paper: #{c.$primarywhite};   // #ffffff
-  --pd-wash: #{c.$secondary};       // #f6faff
-  --pd-line: rgba(18, 18, 18, 0.10);
-  --pd-line-soft: rgba(18, 18, 18, 0.06);
-  --pd-muted: #5b6672;
+  --pd-bg: #f5f6f6;         // app background
+  --pd-paper: #ffffff;      // card
+  --pd-ink: #121a1c;        // foreground
+  --pd-accent: #23757e;     // primary / accent (button teal)
+  --pd-accent-deep: #1c6168;
+  --pd-brand: #2e8c96;      // brand teal (marks)
+  --pd-line: #e1e5e6;       // border
+  --pd-line-soft: #eef0f0;
+  --pd-wash: #f8f9f9;       // surface-subtle
+  --pd-muted: #566265;      // text-muted
+  --pd-danger: #b42318;
 
   min-height: 100vh;
-  background: var(--pd-wash);
+  background: var(--pd-bg);
   color: var(--pd-ink);
   font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
   padding: calc(var(--nav-h, 64px) + 28px) 20px 72px;
@@ -37,13 +38,13 @@
   &-id { display: flex; align-items: center; gap: 14px; }
   &-avatar {
     width: 46px; height: 46px; border-radius: 13px; flex: none;
-    background: var(--pd-ink); color: var(--pd-lime);
+    background: var(--pd-ink); color: #fff;
     display: grid; place-items: center; font-weight: 800; font-size: 18px;
     font-family: "Archivo", sans-serif;
   }
   &-hello {
     font-size: 11px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase;
-    color: var(--pd-teal-deep);
+    color: var(--pd-accent);
   }
   &-name { font-size: 21px; font-weight: 800; font-family: "Archivo", sans-serif; line-height: 1.1; margin-top: 2px; }
   &-code {
@@ -56,21 +57,20 @@
     }
   }
   &-copy {
-    border: none; background: transparent; cursor: pointer; color: var(--pd-teal);
+    border: none; background: transparent; cursor: pointer; color: var(--pd-accent);
     font-weight: 700; font-size: 12px; font-family: inherit;
-    &:hover { color: var(--pd-teal-deep); }
+    &:hover { color: var(--pd-accent-deep); }
   }
 
-  // ── Buttons ──────────────────────────────────────────────────────────────
+  // ── Buttons (match the app: teal primary, white ghost) ───────────────────
   &-btn {
     appearance: none; border: 1px solid transparent; cursor: pointer;
     font-family: inherit; font-weight: 700; font-size: 14px;
     border-radius: 11px; padding: 11px 18px;
     transition: transform .08s ease, background .15s ease, border-color .15s ease;
     &:active { transform: translateY(1px); }
-    // Primary = the Rift lime button (brand), ink label.
-    &--primary { background: var(--pd-lime); color: var(--pd-ink); }
-    &--primary:hover { background: #b4e608; }
+    &--primary { background: var(--pd-accent); color: #fff; }
+    &--primary:hover { background: var(--pd-accent-deep); }
     &--dark { background: var(--pd-ink); color: #fff; }
     &--dark:hover { background: #000; }
     &--ghost { background: var(--pd-paper); border-color: var(--pd-line); color: var(--pd-ink); }
@@ -88,23 +88,23 @@
     background: var(--pd-paper); border: 1px solid var(--pd-line);
     border-radius: 16px; padding: 20px 22px;
   }
-  // Hero tile: a single flat ink block (no gradient), lime headline figure.
+  // Hero tile: one flat teal block (the app's accent) — white figure.
   &-tile--hero {
-    background: var(--pd-ink); color: #fff; border-color: transparent;
+    background: var(--pd-accent); color: #fff; border-color: transparent;
   }
   &-tile-label {
     font-size: 11px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase;
     color: var(--pd-muted);
   }
-  &-tile--hero &-tile-label { color: rgba(255, 255, 255, .62); }
+  &-tile--hero &-tile-label { color: rgba(255, 255, 255, .72); }
   &-tile-value {
     margin-top: 10px; font-size: 30px; font-weight: 800; letter-spacing: -.5px;
     font-family: "Archivo", sans-serif; line-height: 1;
     small { font-size: 15px; font-weight: 700; opacity: .55; margin-left: 5px; }
   }
-  &-tile--hero &-tile-value { color: var(--pd-lime); }
+  &-tile--hero &-tile-value { color: #fff; }
   &-tile-sub { margin-top: 11px; font-size: 12.5px; color: var(--pd-muted); line-height: 1.45; }
-  &-tile--hero &-tile-sub { color: rgba(255, 255, 255, .7); }
+  &-tile--hero &-tile-sub { color: rgba(255, 255, 255, .8); }
 
   // ── Panels / tables ──────────────────────────────────────────────────
   &-grid { display: grid; gap: 14px; grid-template-columns: 1fr 1fr; align-items: start; }
@@ -147,16 +147,11 @@
   &-table .pd-num { text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; }
   &-pill {
     display: inline-block; font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 999px;
-    background: var(--pd-wash); color: var(--pd-teal-deep); border: 1px solid var(--pd-line);
+    background: var(--pd-wash); color: var(--pd-accent); border: 1px solid var(--pd-line);
     text-transform: capitalize;
   }
-  &-earn { color: var(--pd-teal-deep); font-weight: 800; }
+  &-earn { color: var(--pd-accent); font-weight: 800; }
   &-empty { text-align: center; color: var(--pd-muted); padding: 28px 10px; font-size: 13.5px; }
-
-  // mini bar chart — flat teal, last bar lime
-  &-bars { display: flex; align-items: flex-end; gap: 6px; height: 72px; margin-top: 6px; }
-  &-bar { flex: 1; background: var(--pd-teal); border-radius: 4px 4px 0 0; min-height: 4px; }
-  &-bar:last-child { background: var(--pd-lime); }
 
   // ── Pairing (device-link) screen ──────────────────────────────────────
   &-pair {
@@ -188,9 +183,9 @@
   &-status {
     display: inline-flex; align-items: center; gap: 8px; margin-top: 18px;
     font-size: 13px; font-weight: 700; color: var(--pd-muted);
-    .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--pd-teal); animation: pd-pulse 1.3s infinite; }
-    &.err .dot { background: #c23b3b; animation: none; }
-    &.ok .dot { background: var(--pd-teal); animation: none; }
+    .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--pd-accent); animation: pd-pulse 1.3s infinite; }
+    &.err .dot { background: var(--pd-danger); animation: none; }
+    &.ok .dot { background: var(--pd-accent); animation: none; }
   }
   &-note {
     margin-top: 20px; font-size: 12px; color: var(--pd-muted);
@@ -199,7 +194,7 @@
 
   // ── Withdraw modal ───────────────────────────────────────────────────
   &-modal-bg {
-    position: fixed; inset: 0; background: rgba(18, 18, 18, .42);
+    position: fixed; inset: 0; background: rgba(18, 26, 28, .42);
     display: grid; place-items: center; padding: 20px; z-index: 50;
   }
   &-modal {
@@ -211,7 +206,7 @@
     input {
       width: 100%; padding: 12px 14px; border: 1px solid var(--pd-line); border-radius: 11px;
       font-family: inherit; font-size: 15px; margin-bottom: 16px; color: var(--pd-ink);
-      &:focus { outline: none; border-color: var(--pd-teal); }
+      &:focus { outline: none; border-color: var(--pd-accent); }
     }
   }
 

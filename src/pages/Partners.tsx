@@ -23,7 +23,7 @@ const STEPS: { n: string; title: string; body: string }[] = [
   {
     n: "01",
     title: "Link your Rift app",
-    body: "Open the dashboard, scan the QR with your Rift app or type the 9-digit code. No new password, no new account — your wallet is the login.",
+    body: "Open the dashboard, scan the QR with your Rift app or type the 9 digit code. No new password, no new account. Your wallet is the login.",
   },
   {
     n: "02",
@@ -33,7 +33,7 @@ const STEPS: { n: string; title: string; body: string }[] = [
   {
     n: "03",
     title: "Earn on every move",
-    body: "0.30% of everything the people you referred cash out, buy, bridge or send — paid out of Rift's fee, not added to theirs.",
+    body: "0.30% of everything the people you referred cash out, buy, bridge or send. Paid out of Rift's fee, not added to theirs.",
   },
   {
     n: "04",
@@ -43,19 +43,19 @@ const STEPS: { n: string; title: string; body: string }[] = [
 ];
 
 const EARNS: { label: string; body: string }[] = [
-  { label: "Cash-outs", body: "Off-ramps to mobile money and banks." },
-  { label: "Top-ups", body: "On-ramps, where the corridor is live." },
-  { label: "Sends", body: "Wallet-to-wallet transfers." },
+  { label: "Cash outs", body: "Off ramps to mobile money and banks." },
+  { label: "Top ups", body: "On ramps, where the corridor is live." },
+  { label: "Sends", body: "Wallet to wallet transfers." },
 ];
 
 export const Partners = () => (
   <Fragment>
     <Helmet>
       <html lang="en" />
-      <title>Earn with every person you bring to Rift — Partner Program</title>
+      <title>Earn with every person you bring to Rift</title>
       <meta
         name="description"
-        content="Refer people to Rift and earn 0.30% of everything they move — cash-outs, top-ups and sends. Paid out of Rift's fee, withdrawable to your wallet in USDC."
+        content="Refer people to Rift and earn 0.30% of everything they move: cash outs, top ups and sends. Paid out of Rift's fee, withdrawable to your wallet in USDC."
       />
       <link rel="canonical" href="https://riftfi.com/partners" />
       <meta property="og:type" content="website" />
@@ -77,8 +77,8 @@ export const Partners = () => (
           <span className="h1-muted">Earn on everything they move.</span>
         </h1>
         <p className="hero-lead">
-          Share your code, and earn <strong>0.30%</strong> of every cash-out,
-          top-up and send from the people you refer — paid out of Rift's fee,
+          Share your code, and earn <strong>0.30%</strong> of every cash out,
+          top up and send from the people you refer. Paid out of Rift's fee,
           never added to theirs.
         </p>
         <div className="hero-cta">
@@ -106,9 +106,9 @@ export const Partners = () => (
             </h2>
           </div>
           <p className="lead measure">
-            No dashboard password, no separate sign-up. You link your Rift app
-            once — scan a QR or type a 9-digit code, the way WhatsApp Web pairs
-            — and everything you've referred is right there: who joined on your
+            No dashboard password, no separate sign up. You link your Rift app
+            once: scan a QR or type a 9 digit code, the way WhatsApp Web pairs,
+            and everything you've referred is right there. Who joined on your
             code, what they moved, and what you've earned.
           </p>
         </div>
@@ -151,7 +151,7 @@ export const Partners = () => (
           </div>
           <p className="lead measure">
             Every time someone you referred moves money, you earn a slice of
-            Rift's fee on it — automatically, on these flows. It comes out of
+            Rift's fee on it, automatically, on these flows. It comes out of
             what Rift keeps, so the people you refer pay exactly what they'd pay
             anyway.
           </p>

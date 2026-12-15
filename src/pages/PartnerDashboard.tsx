@@ -219,19 +219,18 @@ function Pair({ onLinked }: { onLinked: (token: string) => void }) {
     return () => { cancelled = true; if (timer.current) clearInterval(timer.current); };
   }, [onLinked]);
 
-  const digits = (code || "— — — — — — — — —").replace(/\s/g, "").split("");
+  const digits = (code || "· · · · · · · · ·").replace(/\s/g, "").split("");
 
   return (
     <div className="pd-pair">
       <div className="pd-mark">R</div>
       <h1>Link your Rift app</h1>
-      <p>Open Rift on your phone, go to <strong>Settings → Partners</strong>, and enter the code below — or scan the QR.</p>
+      <p>Open Rift on your phone, go to <strong>Settings → Partners</strong>, and enter the code below, or scan the QR.</p>
       <div className="pd-qr">
         {qr ? (
           <QRCodeSVG value={qr} size={168} level="M" marginSize={0} bgColor="#ffffff" fgColor="#0b0f14" />
         ) : (
-          <div style={{ textAlign: "center", color: "#5b6672", fontSize: 12, lineHeight: 1.4 }}>
-            <img className="pd-mark" src="/assets/rift-logo.png" alt="" style={{ height: 20, margin: "0 auto 8px" }} />
+          <div style={{ textAlign: "center", color: "#566265", fontSize: 13, lineHeight: 1.4 }}>
             Getting your<br />QR code…
           </div>
         )}
@@ -252,7 +251,7 @@ function Pair({ onLinked }: { onLinked: (token: string) => void }) {
         {state === "error" && "Couldn't reach the partner service. Refresh to try again."}
       </div>
       <div className="pd-note">
-        Your Rift wallet is the login — there's no separate password. Only your
+        Your Rift wallet is the login, so there's no separate password. Only your
         device can approve this link.
       </div>
     </div>
@@ -314,13 +313,12 @@ function Dashboard({ preview, token, onLogout }: { preview: boolean; token: stri
   const copy = () => {
     navigator.clipboard?.writeText(ov.referralCode).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); }).catch(() => {});
   };
-  const maxBar = Math.max(1, ...ov.earningsSeries.map((p) => p.usdc));
 
   return (
     <Fragment>
       {preview && (
         <div className="pd-note" style={{ marginBottom: 18, textAlign: "center" }}>
-          Preview mode — representative sample data. Link your Rift app for live numbers.
+          Preview mode. Representative sample data. Link your Rift app for live numbers.
         </div>
       )}
 
@@ -369,12 +367,6 @@ function Dashboard({ preview, token, onLogout }: { preview: boolean; token: stri
                 <div className="k">{FLOW_LABEL[k]}</div>
                 <div className="v">{usd(ov.volumeByType?.[k] ?? 0)}</div>
               </div>
-            ))}
-          </div>
-          <div className="pd-panel-head" style={{ marginTop: 20, marginBottom: 2 }}><h3>Earnings</h3><span>recent</span></div>
-          <div className="pd-bars">
-            {ov.earningsSeries.map((p, i) => (
-              <div key={i} className="pd-bar" style={{ height: `${Math.max(6, (p.usdc / maxBar) * 100)}%` }} title={`${p.date}: ${usd(p.usdc)}`} />
             ))}
           </div>
         </div>
@@ -455,13 +447,13 @@ function Withdraw({ preview, token, max, address, onClose }: { preview: boolean;
   const submit = async () => {
     const n = Number(amount);
     if (!(n > 0) || n > max) { setMsg("Enter an amount up to your withdrawable balance."); return; }
-    if (preview) { setMsg("Preview mode — withdrawals are disabled here."); return; }
+    if (preview) { setMsg("Preview mode: withdrawals are disabled here."); return; }
     setBusy(true); setMsg(null);
     try {
       await api("/withdrawals", token, { method: "POST", body: JSON.stringify({ amountUsdc: n }) });
       setMsg("Requested. It'll arrive in your Rift wallet shortly.");
     } catch (e: any) {
-      setMsg(e?.message === "501" ? "Withdrawals open soon — your balance keeps accruing." : "Couldn't submit. Try again.");
+      setMsg(e?.message === "501" ? "Withdrawals open soon. Your balance keeps accruing." : "Couldn't submit. Try again.");
     } finally { setBusy(false); }
   };
 
