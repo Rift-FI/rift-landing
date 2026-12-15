@@ -261,6 +261,9 @@ nav.top.scrolled { border-bottom-color: var(--hair); }
 
 /* ---------- section frame ---------- */
 section { border-top: 1px solid var(--hair); }
+/* No hard rule straight under a centered marketing hero — the hero's own
+   padding already separates it, and the black hairline read as a stray dash. */
+.hero--center + section { border-top: none; }
 .band { padding: clamp(64px, 9vw, 120px) 0; }
 .band-sm { padding: clamp(52px, 7vw, 88px) 0; }
 .band--tight { padding: clamp(24px, 3vw, 40px) 0; }

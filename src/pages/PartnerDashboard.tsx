@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { Helmet } from "react-helmet-async";
 import { useSearchParams } from "react-router-dom";
 import { QRCodeSVG } from "qrcode.react";
@@ -56,6 +56,64 @@ const ago = (iso: string) => {
   return `${Math.floor(d)}d ago`;
 };
 
+// ── Sortable tables ────────────────────────────────────────────────────
+type SortDir = "asc" | "desc";
+interface Sort {
+  key: string;
+  dir: SortDir;
+  toggle: (k: string) => void;
+}
+
+function useSort(initialKey: string, initialDir: SortDir = "desc"): Sort {
+  const [key, setKey] = useState(initialKey);
+  const [dir, setDir] = useState<SortDir>(initialDir);
+  return {
+    key,
+    dir,
+    // Same column flips direction; a new column starts on descending.
+    toggle: (k: string) => {
+      if (k === key) setDir((d) => (d === "asc" ? "desc" : "asc"));
+      else {
+        setKey(k);
+        setDir("desc");
+      }
+    },
+  };
+}
+
+function sortRows<T>(rows: T[], key: string, dir: SortDir): T[] {
+  const copy = [...rows];
+  copy.sort((a, b) => {
+    const av = (a as any)[key];
+    const bv = (b as any)[key];
+    const cmp =
+      typeof av === "number" && typeof bv === "number"
+        ? av - bv
+        : String(av ?? "").localeCompare(String(bv ?? ""), undefined, { numeric: true });
+    return dir === "asc" ? cmp : -cmp;
+  });
+  return copy;
+}
+
+function SortTh({ label, k, sort, numeric }: { label: string; k: string; sort: Sort; numeric?: boolean }) {
+  const active = sort.key === k;
+  return (
+    <th>
+      <button
+        type="button"
+        onClick={() => sort.toggle(k)}
+        className={`pd-sort${numeric ? " pd-num" : ""}${active ? " is-active" : ""}`}
+        aria-label={`Sort by ${label}${active ? (sort.dir === "asc" ? ", ascending" : ", descending") : ""}`}
+      >
+        {label}
+        <span className="pd-caret" aria-hidden="true">
+          {active && sort.dir === "asc" ? "▲" : "▼"}
+        </span>
+      </button>
+    </th>
+  );
+}
+
 // ── Sample data for ?preview=1 ─────────────────────────────────────────
 const SAMPLE: { overview: Overview; referrals: Referral[]; transactions: Txn[] } = {
   overview: {
@@ -110,7 +168,7 @@ export const PartnerDashboard = () => {
   return (
     <div className="pd">
       <Helmet>
-        <title>Partner dashboard · Rift</title>
+        <title>Partners · Rift</title>
         <meta name="robots" content="noindex" />
       </Helmet>
       <div className="pd-wrap">
@@ -167,13 +225,13 @@ function Pair({ onLinked }: { onLinked: (token: string) => void }) {
     <div className="pd-pair">
       <div className="pd-mark">R</div>
       <h1>Link your Rift app</h1>
-      <p>Open Rift on your phone, go to <strong>Settings → Partner dashboard</strong>, and enter the code below — or scan the QR.</p>
+      <p>Open Rift on your phone, go to <strong>Settings → Partners</strong>, and enter the code below — or scan the QR.</p>
       <div className="pd-qr">
         {qr ? (
           <QRCodeSVG value={qr} size={168} level="M" marginSize={0} bgColor="#ffffff" fgColor="#0b0f14" />
         ) : (
-          <div style={{ textAlign: "center", color: "#9aa6b2", fontSize: 12, lineHeight: 1.4 }}>
-            <div className="pd-mark" style={{ margin: "0 auto 8px" }}>R</div>
+          <div style={{ textAlign: "center", color: "#5b6672", fontSize: 12, lineHeight: 1.4 }}>
+            <img className="pd-mark" src="/assets/rift-logo.png" alt="" style={{ height: 20, margin: "0 auto 8px" }} />
             Getting your<br />QR code…
           </div>
         )}
@@ -209,6 +267,10 @@ function Dashboard({ preview, token, onLogout }: { preview: boolean; token: stri
   const [err, setErr] = useState(false);
   const [showWithdraw, setShowWithdraw] = useState(false);
   const [copied, setCopied] = useState(false);
+  const refSort = useSort("earnedUsdc");
+  const txnSort = useSort("at");
+  const sortedRefs = useMemo(() => sortRows(refs ?? [], refSort.key, refSort.dir), [refs, refSort.key, refSort.dir]);
+  const sortedTxns = useMemo(() => sortRows(txns ?? [], txnSort.key, txnSort.dir), [txns, txnSort.key, txnSort.dir]);
 
   useEffect(() => {
     if (preview) return;
@@ -232,7 +294,7 @@ function Dashboard({ preview, token, onLogout }: { preview: boolean; token: stri
   if (err) {
     return (
       <div className="pd-pair">
-        <div className="pd-mark">R</div>
+        <img className="pd-mark" src="/assets/rift-logo.png" alt="Rift" />
         <h1>Couldn't load your dashboard</h1>
         <p>Your session may have expired. Link your Rift app again.</p>
         <button className="pd-btn pd-btn--dark" onClick={onLogout}>Re-link app</button>
@@ -242,7 +304,7 @@ function Dashboard({ preview, token, onLogout }: { preview: boolean; token: stri
   if (!ov) {
     return (
       <div className="pd-pair">
-        <div className="pd-mark">R</div>
+        <img className="pd-mark" src="/assets/rift-logo.png" alt="Rift" />
         <h1>Loading your dashboard…</h1>
         <div className="pd-status"><span className="dot" /> Fetching your earnings</div>
       </div>
@@ -266,7 +328,7 @@ function Dashboard({ preview, token, onLogout }: { preview: boolean; token: stri
         <div className="pd-id">
           <div className="pd-avatar">{(ov.displayName || "R").slice(0, 1).toUpperCase()}</div>
           <div>
-            <div className="pd-hello">Partner dashboard</div>
+            <div className="pd-hello">Partners</div>
             <div className="pd-name">{ov.displayName || "Your network"}</div>
             <div className="pd-code">
               Code <code>{ov.referralCode}</code>
@@ -321,9 +383,16 @@ function Dashboard({ preview, token, onLogout }: { preview: boolean; token: stri
           <div className="pd-panel-head"><h3>People you referred</h3><span>{refs?.length ?? 0}</span></div>
           {refs && refs.length ? (
             <table className="pd-table">
-              <thead><tr><th>Who</th><th className="pd-num">Txns</th><th className="pd-num">Volume</th><th className="pd-num">Earned</th></tr></thead>
+              <thead>
+                <tr>
+                  <SortTh label="Who" k="joinedAt" sort={refSort} />
+                  <SortTh label="Txns" k="txns" sort={refSort} numeric />
+                  <SortTh label="Volume" k="volumeUsd" sort={refSort} numeric />
+                  <SortTh label="Earned" k="earnedUsdc" sort={refSort} numeric />
+                </tr>
+              </thead>
               <tbody>
-                {refs.map((r) => (
+                {sortedRefs.map((r) => (
                   <tr key={r.handle}>
                     <td>{r.handle}<div style={{ color: "var(--pd-muted)", fontSize: 11.5 }}>joined {ago(r.joinedAt)}</div></td>
                     <td className="pd-num">{r.txns}</td>
@@ -341,9 +410,17 @@ function Dashboard({ preview, token, onLogout }: { preview: boolean; token: stri
         <div className="pd-panel-head"><h3>Recent activity</h3><span>what your referrals moved</span></div>
         {txns && txns.length ? (
           <table className="pd-table">
-            <thead><tr><th>Type</th><th>Who</th><th className="pd-num">Amount</th><th className="pd-num">You earned</th><th className="pd-num">When</th></tr></thead>
+            <thead>
+              <tr>
+                <SortTh label="Type" k="type" sort={txnSort} />
+                <SortTh label="Who" k="user" sort={txnSort} />
+                <SortTh label="Amount" k="amountUsd" sort={txnSort} numeric />
+                <SortTh label="You earned" k="earnedUsdc" sort={txnSort} numeric />
+                <SortTh label="When" k="at" sort={txnSort} numeric />
+              </tr>
+            </thead>
             <tbody>
-              {txns.map((t) => (
+              {sortedTxns.map((t) => (
                 <tr key={t.id}>
                   <td><span className="pd-pill">{FLOW_LABEL[t.type as FlowKey] || t.type}</span></td>
                   <td>{t.user}</td>
