@@ -461,19 +461,60 @@ interface CorridorRate {
   onrampMax: number; offrampMax: number;
 }
 
-const railList = (r: Rail): string => {
-  const parts = [...(r?.mobile || [])];
-  if (r?.bank) parts.push("Bank");
-  if (r?.till) parts.push("Till");
-  if (r?.paybill) parts.push("Paybill");
-  return parts.join(", ");
+// Currency → ISO-3166 alpha-2 for the local flag SVG (public/flags/*.svg).
+// Real flag art renders the same on every OS; emoji flags fall back to bare
+// letters on Windows, so we never use them.
+const FLAG_CC: Record<string, string> = {
+  KES: "ke", UGX: "ug", NGN: "ng", GHS: "gh", TZS: "tz", MWK: "mw",
+  CDF: "cd", ETB: "et", ZAR: "za", RWF: "rw", ZMW: "zm", MAD: "ma",
 };
+
+const fullRails = (r: Rail): string => {
+  const p = [...(r?.mobile || [])];
+  if (r?.bank) p.push("Bank");
+  if (r?.till) p.push("Till");
+  if (r?.paybill) p.push("Paybill");
+  return p.join(", ");
+};
+const mobileRails = (r: Rail): string => (r?.mobile || []).join(", ") || "Bank";
 const grp = (n: number) => (Number(n) || 0).toLocaleString("en-US", { maximumFractionDigits: 0 });
 const rate2 = (n: number | null | undefined) =>
   n == null ? "" : Number(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-function StatusPill({ live }: { live: boolean }) {
-  return <span className={"pd-dot-pill " + (live ? "is-live" : "is-paused")}>{live ? "Live" : "Paused"}</span>;
+function Flag({ cur }: { cur: string }) {
+  const [ok, setOk] = useState(true);
+  const cc = FLAG_CC[cur];
+  if (ok && cc) {
+    return (
+      <span className="pd-flag">
+        <img src={`/flags/${cc}.svg`} alt="" loading="lazy" onError={() => setOk(false)} />
+      </span>
+    );
+  }
+  return <span className="pd-flag pd-flag--fb">{cur.slice(0, 2)}</span>;
+}
+
+function CorridorStatus({ live }: { live: boolean }) {
+  return <span className={"pd-cpill " + (live ? "is-live" : "is-paused")}>{live ? "Live" : "Paused"}</span>;
+}
+
+function CorRow({ country, cur, rails, rate, max, live }: {
+  country: string; cur: string; rails: string; rate: string; max: string; live: boolean;
+}) {
+  return (
+    <div className={"pd-crow" + (live ? "" : " is-off")}>
+      <div className="pd-crow-country">
+        <Flag cur={cur} />
+        <div className="pd-crow-id"><b>{country}</b><span>{cur}</span></div>
+      </div>
+      <div className="pd-crow-rails" data-l="Via">{rails}</div>
+      <div className="pd-crow-rate" data-l="Per 1 USDC">
+        {rate ? <><strong>{rate}</strong> <em>{cur}</em></> : ""}
+      </div>
+      <div className="pd-crow-max" data-l="Up to">{max}</div>
+      <div className="pd-crow-status"><CorridorStatus live={live} /></div>
+    </div>
+  );
 }
 
 function Corridors() {
@@ -519,78 +560,65 @@ function Corridors() {
     .sort((a, b) => Number(b.onrampActive) - Number(a.onrampActive) || a.country.localeCompare(b.country));
 
   return (
-    <div className="pd-panel pd-corridors" style={{ marginTop: 16 }}>
-      <div className="pd-panel-head">
+    <div className="pd-panel pd-cor" style={{ marginTop: 16 }}>
+      <div className="pd-cor-top">
         <h3>Live corridors</h3>
-        <span>what your people can do right now</span>
+        <p>Refer anyone in these countries. Rates are all in, every fee included, and updated live.</p>
       </div>
-      <p className="pd-corridors-lead">
-        Refer anyone in these countries. Rates are all in, every fee included, and update live.
-      </p>
 
-      <div className="pd-corridors-grid">
-        <div className="pd-corridor-col">
-          <div className="pd-corridor-kicker">Cash out <span>send to local money</span></div>
-          <div className="pd-tscroll">
-            <table className="pd-table pd-ctable">
-              <thead>
-                <tr>
-                  <th className="pd-cth">Country</th>
-                  <th className="pd-cth">Pays to</th>
-                  <th className="pd-cth pd-num">1 USDC</th>
-                  <th className="pd-cth pd-num">Up to</th>
-                </tr>
-              </thead>
-              <tbody>
-                {payouts.map((c) => {
-                  const rt = rates[c.currency];
-                  const max = c.limits?.max ?? rt?.offrampMax;
-                  return (
-                    <tr key={c.currency} className={c.offrampActive ? "" : "is-off"}>
-                      <td>
-                        <div className="pd-ccountry">{c.country} <StatusPill live={c.offrampActive} /></div>
-                        <div className="pd-ccur">{c.currency}</div>
-                      </td>
-                      <td className="pd-crails">{railList(c.rails) || "Bank"}</td>
-                      <td className="pd-num">{rt ? `${rate2(rt.offramp)} ${c.currency}` : ""}</td>
-                      <td className="pd-num">{max != null ? grp(max) : ""}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+      <div className="pd-cor-group">
+        <div className="pd-cor-gtitle">Cash out <span>send money to local accounts</span></div>
+        <div className="pd-crows">
+          <div className="pd-crow pd-crow--head">
+            <div className="pd-crow-country">Country</div>
+            <div className="pd-crow-rails">Pays to</div>
+            <div className="pd-crow-rate">Per 1 USDC</div>
+            <div className="pd-crow-max">Up to</div>
+            <div className="pd-crow-status">Status</div>
           </div>
+          {payouts.map((c) => {
+            const rt = rates[c.currency];
+            const max = c.limits?.max ?? rt?.offrampMax;
+            return (
+              <CorRow
+                key={c.currency}
+                country={c.country}
+                cur={c.currency}
+                rails={fullRails(c.rails) || "Bank"}
+                rate={rt ? rate2(rt.offramp) : ""}
+                max={c.offrampActive && max != null ? grp(max) : ""}
+                live={c.offrampActive}
+              />
+            );
+          })}
         </div>
+      </div>
 
-        <div className="pd-corridor-col">
-          <div className="pd-corridor-kicker">Cash in <span>collect local money</span></div>
-          <div className="pd-tscroll">
-            <table className="pd-table pd-ctable">
-              <thead>
-                <tr>
-                  <th className="pd-cth">Country</th>
-                  <th className="pd-cth pd-num">1 USDC costs</th>
-                  <th className="pd-cth pd-num">Up to</th>
-                </tr>
-              </thead>
-              <tbody>
-                {collections.map((c) => {
-                  const rt = rates[c.currency];
-                  const max = c.onrampLimits?.max ?? rt?.onrampMax;
-                  return (
-                    <tr key={c.currency} className={c.onrampActive ? "" : "is-off"}>
-                      <td>
-                        <div className="pd-ccountry">{c.country} <StatusPill live={c.onrampActive} /></div>
-                        <div className="pd-ccur">{c.currency}</div>
-                      </td>
-                      <td className="pd-num">{c.onrampActive && rt ? `${rate2(rt.onramp)} ${c.currency}` : ""}</td>
-                      <td className="pd-num">{c.onrampActive && max != null ? grp(max) : ""}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+      <div className="pd-cor-group">
+        <div className="pd-cor-gtitle">Cash in <span>collect local money</span></div>
+        <div className="pd-crows">
+          <div className="pd-crow pd-crow--head">
+            <div className="pd-crow-country">Country</div>
+            <div className="pd-crow-rails">Collect via</div>
+            <div className="pd-crow-rate">Per 1 USDC</div>
+            <div className="pd-crow-max">Up to</div>
+            <div className="pd-crow-status">Status</div>
           </div>
+          {collections.map((c) => {
+            const rt = rates[c.currency];
+            const max = c.onrampLimits?.max ?? rt?.onrampMax;
+            return (
+              <CorRow
+                key={c.currency}
+                country={c.country}
+                cur={c.currency}
+                rails={mobileRails(c.rails)}
+                rate={c.onrampActive && rt ? rate2(rt.onramp) : ""}
+                max={c.onrampActive && max != null ? grp(max) : ""}
+                live={c.onrampActive}
+              />
+            );
+          })}
         </div>
       </div>
     </div>

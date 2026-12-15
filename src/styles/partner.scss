@@ -154,41 +154,91 @@
   &-earn { color: var(--pd-accent); font-weight: 800; }
   &-empty { text-align: center; color: var(--pd-muted); padding: 28px 10px; font-size: 13.5px; }
 
-  // ── Live corridors ─────────────────────────────────────────────────────
-  &-corridors-lead {
-    margin: -4px 0 16px; font-size: 13px; color: var(--pd-muted); line-height: 1.5; max-width: 620px;
+  // ── Live corridors (reference-style clean table) ────────────────────────
+  &-cor { padding: 22px 24px 12px; }
+  &-cor-top {
+    margin-bottom: 4px;
+    h3 { margin: 0; font-size: 17px; font-weight: 800; font-family: "Archivo", sans-serif; }
+    p { margin: 6px 0 0; font-size: 13.5px; color: var(--pd-muted); line-height: 1.5; max-width: 640px; }
   }
-  &-corridors-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
-  &-corridor-kicker {
-    display: flex; align-items: baseline; gap: 8px; margin-bottom: 6px;
-    font-family: "Archivo", sans-serif; font-weight: 800; font-size: 14px; color: var(--pd-ink);
-    span { font-family: "Inter", sans-serif; font-weight: 600; font-size: 11px; letter-spacing: .04em;
-      text-transform: uppercase; color: var(--pd-muted); }
+  &-cor-gtitle {
+    display: flex; align-items: baseline; gap: 8px; margin: 22px 0 2px;
+    font-family: "Archivo", sans-serif; font-weight: 800; font-size: 14.5px; color: var(--pd-ink);
+    span { font-family: "Inter", sans-serif; font-weight: 500; font-size: 12.5px; color: var(--pd-muted); }
   }
-  // Non-sortable corridor headers (plain cells, not buttons).
-  &-cth {
-    padding: 8px 10px; font-size: 11px; letter-spacing: .06em; text-transform: uppercase;
-    font-weight: 700; color: var(--pd-muted);
-    &.pd-num { text-align: right; }
+  &-crows { display: flex; flex-direction: column; }
+
+  // One grid drives both the header and the rows so columns line up.
+  &-crow {
+    display: grid;
+    grid-template-columns: minmax(168px, 1.7fr) minmax(148px, 1.5fr) 150px 118px 92px;
+    align-items: center; gap: 12px; padding: 14px 8px;
+    border-bottom: 1px solid var(--pd-line-soft);
+    transition: background .12s ease;
+    &:last-child { border-bottom: none; }
+    &:not(.pd-crow--head):hover { background: var(--pd-wash); }
+    &.is-off { opacity: .6; }
   }
-  &-ctable { font-size: 13px; }
-  &-ccountry { display: flex; align-items: center; gap: 7px; font-weight: 700; }
-  &-ccur { font-size: 11px; color: var(--pd-muted); font-weight: 600; margin-top: 1px; }
-  &-crails { color: var(--pd-muted); font-size: 12px; line-height: 1.4; }
-  &-table tr.is-off { opacity: .5; }
-  // Status chip: green dot = live, muted = paused.
-  &-dot-pill {
-    display: inline-flex; align-items: center; gap: 5px; font-size: 10.5px; font-weight: 700;
-    padding: 2px 8px 2px 7px; border-radius: 999px; text-transform: uppercase; letter-spacing: .04em;
-    border: 1px solid var(--pd-line);
-    &::before { content: ""; width: 6px; height: 6px; border-radius: 50%; }
-    &.is-live { color: var(--pd-success); background: rgba(29, 122, 76, .08); border-color: rgba(29, 122, 76, .22);
-      &::before { background: var(--pd-success); } }
-    &.is-paused { color: var(--pd-muted); background: var(--pd-wash);
-      &::before { background: var(--pd-muted); } }
+  &-crow--head {
+    padding: 10px 8px; border-bottom: 1px solid var(--pd-line);
+    > div { font-size: 11.5px; font-weight: 600; color: var(--pd-muted); }
   }
-  // Tables scroll sideways rather than squashing on small screens.
-  &-tscroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  &-crow-country { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  &-crow-id {
+    min-width: 0;
+    b { display: block; font-size: 14.5px; font-weight: 700; color: var(--pd-ink); line-height: 1.2;
+        white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    span { font-size: 12px; color: var(--pd-muted); font-weight: 500; }
+  }
+  &-crow-rails { font-size: 13px; color: var(--pd-muted); line-height: 1.4; }
+  &-crow-rate {
+    text-align: right; font-variant-numeric: tabular-nums; font-size: 14px; color: var(--pd-ink);
+    strong { font-weight: 800; }
+    em { font-style: normal; font-size: 11.5px; color: var(--pd-muted); font-weight: 600; margin-left: 3px; }
+  }
+  &-crow-max {
+    text-align: right; font-variant-numeric: tabular-nums; font-size: 14px; font-weight: 700; color: var(--pd-ink);
+  }
+  &-crow-status { text-align: right; }
+  // Field labels only appear on the mobile card layout.
+  &-crow-rate::before, &-crow-max::before, &-crow-rails::before { content: none; }
+
+  &-flag {
+    width: 34px; height: 34px; border-radius: 50%; flex: none; overflow: hidden;
+    display: grid; place-items: center; background: var(--pd-wash);
+    box-shadow: inset 0 0 0 1px var(--pd-line);
+    img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    &--fb { font-size: 12px; font-weight: 800; color: var(--pd-muted); text-transform: uppercase; }
+  }
+  // Soft status pill — quiet fill, no uppercase, no dot (reference style).
+  &-cpill {
+    display: inline-block; font-size: 12.5px; font-weight: 600; padding: 4px 12px; border-radius: 999px;
+    white-space: nowrap;
+    &.is-live { color: var(--pd-success); background: rgba(29, 122, 76, .10); }
+    &.is-paused { color: var(--pd-muted); background: var(--pd-line-soft); }
+  }
+
+  // Each corridor row becomes a self-contained card on phones.
+  @media (max-width: 720px) {
+    &-cor { padding: 20px 16px 8px; }
+    &-crow--head { display: none; }
+    &-crows { gap: 10px; }
+    &-crow {
+      grid-template-columns: 1fr auto;
+      grid-template-areas: "country status" "rate max" "rails rails";
+      gap: 10px 14px; padding: 14px; border: 1px solid var(--pd-line); border-radius: 14px;
+      &:not(.pd-crow--head):hover { background: var(--pd-paper); }
+    }
+    &-crow-country { grid-area: country; }
+    &-crow-status { grid-area: status; justify-self: end; align-self: start; }
+    &-crow-rate { grid-area: rate; text-align: left; }
+    &-crow-max { grid-area: max; text-align: left; }
+    &-crow-rails { grid-area: rails; text-align: left; }
+    &-crow-rate::before, &-crow-max::before, &-crow-rails::before {
+      content: attr(data-l); display: block; font-size: 10px; font-weight: 600;
+      letter-spacing: .04em; text-transform: uppercase; color: var(--pd-muted); margin-bottom: 2px;
+    }
+  }
 
   // ── Pairing (device-link) screen ──────────────────────────────────────
   &-pair {
